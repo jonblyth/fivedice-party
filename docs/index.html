@@ -54,6 +54,31 @@ body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px
 .go:active { transform: translateY(4px); box-shadow: 0 2px 0 color-mix(in srgb, var(--pc) 55%, #000); }
 .hint { color: var(--muted); font: 600 1.05em var(--display); margin: 0; }
 
+/* ---------- who goes first ---------- */
+.ro { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 2.4vh; text-align: center; }
+.ro h2 { font-size: 2.6em; line-height: 1.05; }
+.ro .sub { margin: .4vh 0 0; font: 600 1.15em var(--display); color: var(--muted); }
+.rollers { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 2vh 1.6vw; min-height: 0; }
+.roller { border-radius: 26px; background: var(--ps); border: 4px solid transparent; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: center; padding: 1.6vh 1vw; gap: .6vh; min-height: 0; transition: opacity .4s, transform .4s, border-color .3s; }
+.roller .nm { font: 700 1.45em/1.1 var(--display); color: var(--fg); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roller .rdie { height: 100%; max-height: 26vh; aspect-ratio: 1; min-height: 0; }
+.roller .rdie svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 5px 0 color-mix(in srgb, var(--pc) 40%, #000)); }
+.roller .st { font: 600 .85em var(--body); color: var(--muted); min-height: 1.3em; }
+.roller.rolling .rdie { animation: tumble .32s linear infinite; opacity: .55; }
+@keyframes tumble { 0%, 100% { transform: none; } 25% { transform: rotate(16deg) translateY(-5%); } 75% { transform: rotate(-16deg) translateY(-2%); } }
+.roller.landed .rdie { animation: land .55s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes land { 0% { transform: scale(1.5) rotate(-30deg); } 100% { transform: none; } }
+.roller.out { opacity: .32; transform: scale(.93); }
+.roller.win { border-color: var(--pc); background: var(--pc); transform: scale(1.06); box-shadow: 0 10px 30px color-mix(in srgb, var(--pc) 45%, transparent); }
+.roller.win .nm, .roller.win .st { color: var(--pi); }
+.roller.win .rdie svg { filter: drop-shadow(0 5px 0 rgb(0 0 0 / .25)); }
+.roller.win .rdie rect { fill: #fff; }
+.roller.win .rdie circle { fill: #191C2B; }
+.order { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; animation: popin .6s cubic-bezier(.3, 1.6, .5, 1); }
+.order > span { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 6px 16px 6px 6px; font: 700 1.05em var(--display); }
+.order > span i { font-style: normal; color: var(--muted); font-size: .8em; }
+.order .badge { font-size: .85em; }
+
 /* ---------- placeholders while the game itself is being built ---------- */
 .stage { min-height: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; text-align: center; }
 .stage h2 { font-size: 3em; }
@@ -108,7 +133,91 @@ function render() {
   $('newparty').hidden = !s || s.phase !== 'lobby';
   if (!s) { $('main').innerHTML = lobbyHtml(null); $('foot').innerHTML = ''; return; }
   if (s.phase === 'lobby') return renderLobby(s);
+  if (s.phase === 'rolloff') return renderRolloff(s);
   renderStarted(s);
+}
+
+/* ---------- who goes first ---------- */
+// The screen runs a little behind the game here, so each moment gets its beat: when a round ends in a tie, the
+// landed dice stay up before the tied players roll again; the winner is crowned a moment after their die lands.
+const ro = { id: null, shown: 0, crowned: false, landed: new Set(), timers: [] };
+function resetRo(r, live) {
+  ro.timers.forEach(clearTimeout); ro.timers = [];
+  ro.id = r.id; ro.landed = new Set();
+  // coming back to a roll-off already under way (the iPad reloaded): show where it's got to, without the fuss
+  ro.shown = live ? 0 : r.rounds.length - 1;
+  ro.crowned = !live && !!r.first;
+}
+function renderRolloff(s) {
+  const r = s.rolloff, k = ro.shown, rd = r.rounds[k], P = s.players;
+  const crowned = ro.crowned && k === r.rounds.length - 1, w = crowned ? byPid(s, r.first) : null;
+  const waiting = rd.ids.filter(id => !rd.vals[id]).map(id => byPid(s, id)?.name).filter(Boolean);
+  // the latest value a player rolled, up to the round on screen
+  const valOf = id => { for (let j = k; j >= 0; j--) if (r.rounds[j].vals[id]) return r.rounds[j].vals[id]; return 0; };
+  const title = crowned ? `${w.name} goes first!` : k ? 'Tie! Roll again!' : 'Who goes first?';
+  const sub = crowned ? 'Then it goes round like this:'
+    : waiting.length ? (k ? `${nameList(rd.ids.map(id => byPid(s, id).name))}: tap Roll on your phone.` : 'Everyone: tap Roll on your phone. Highest roll goes first!')
+    : 'And the winner is…';
+  const cards = P.map(p => {
+    const inRound = rd.ids.includes(p.id), v = inRound ? rd.vals[p.id] : valOf(p.id);
+    const cls = crowned ? (p.id === r.first ? 'win' : 'out') : !inRound ? 'out' : !v ? 'rolling' : ro.landed.has(p.id) ? 'landed' : '';
+    const st = crowned && p.id === r.first ? '👑 First!' : !inRound ? (crowned ? '' : 'Out') : v ? `Rolled ${v}` : 'Rolling…';
+    return `<div class="roller ${cls}" style="${pv(p)}"><span class="nm">${esc(p.name)}</span><span class="rdie">${rollDie(v || d6())}</span><span class="st">${st}</span></div>`;
+  }).join('');
+  ro.landed.clear();
+  $('main').innerHTML = `<div class="ro">
+    <div><h2>${esc(title)}</h2><p class="sub">${esc(sub)}</p></div>
+    <div class="rollers" style="--cols:${P.length <= 3 ? P.length : P.length === 4 ? 2 : 3}">${cards}</div>
+    ${crowned ? `<div class="order">${s.order.map((id, i) => { const p = byPid(s, id); return `<span>${badge(p)}<i>${ordinal(i + 1)}</i> ${esc(p.name)}</span>`; }).join('')}</div>` : '<div></div>'}
+  </div>`;
+  const left = rd.ids.filter(id => !rd.vals[id]);
+  $('foot').innerHTML = crowned ? `<button class="btn big primary go" id="play">Let’s play!</button>`
+    : left.length && k === r.rounds.length - 1 ? `<button class="linkbtn" id="rollrest">Roll for ${esc(nameList(left.map(id => byPid(s, id).name)))}</button><button class="linkbtn" id="cancel">Back to the lobby</button>` : '';
+  if ($('play')) $('play').onclick = () => { clearTimeout(ro.auto); beginPlay(); };
+  if ($('rollrest')) $('rollrest').onclick = () => party.commit(s => addRolls(s, Object.fromEntries(s.players.map(p => [p.id, d6()]))));
+  if ($('cancel')) $('cancel').onclick = () => party.commit(s => { if (s.phase !== 'rolloff') return false; s.phase = 'lobby'; s.rolloff = null; s.order = null; });
+}
+// the dice of anyone still to roll keep tumbling
+setInterval(() => document.querySelectorAll('.roller.rolling .rdie').forEach(el => { el.innerHTML = rollDie(d6()); }), 110);
+
+function rolloffChanged(s, prev) {
+  const r = s.rolloff, live = !!prev;
+  if (r.id !== ro.id) resetRo(r, live);
+  const pr = prev && prev.rolloff && prev.rolloff.id === r.id ? prev.rolloff : null;
+  // dice that just landed, in the round on screen
+  if (pr && ro.shown < r.rounds.length) {
+    const now = r.rounds[ro.shown].vals, was = pr.rounds[ro.shown]?.vals || {};
+    const fresh = Object.keys(now).filter(id => !was[id]);
+    if (fresh.length) { fresh.forEach(id => ro.landed.add(id)); sfx.rattle(); }
+  }
+  render();
+  if (ro.timers.length) return;
+  if (ro.shown < r.rounds.length - 1) {
+    // a tie: let the landed dice sit for a moment, then call the tied players back
+    ro.timers.push(setTimeout(() => {
+      ro.timers = []; ro.shown++;
+      const s2 = S(); if (s2?.rolloff?.id !== r.id) return;
+      const tied = s2.rolloff.rounds[ro.shown].ids.map(id => byPid(s2, id).name);
+      shout('Tie!', `${nameList(tied)} roll again`, byPid(s2, s2.rolloff.rounds[ro.shown].ids[0]), true);
+      sfx.boing();
+      rolloffChanged(s2, null);
+    }, 1700));
+  } else if (r.first && !ro.crowned) {
+    ro.timers.push(setTimeout(() => {
+      ro.timers = []; ro.crowned = true;
+      const s2 = S(); if (s2?.rolloff?.id !== r.id) return;
+      const w = byPid(s2, r.first);
+      render();
+      shout(w.name, 'goes first!', w);
+      sfx.fanfare(); setTimeout(() => sfx.cheer(2.4, true), 300);
+      if (!calm) { const c = [css(`--c-${w.color}`), css('--gold'), css('--c-blue'), css('--c-green')]; FX.confetti(c); FX.fireworks(c); }
+      // carry on by itself, so nobody has to reach for the iPad
+      clearTimeout(ro.auto); ro.auto = setTimeout(beginPlay, 7000);
+    }, 1100));
+  }
+}
+function beginPlay() {
+  party.commit(s => { if (s.phase !== 'rolloff' || !s.rolloff?.first) return false; s.phase = 'playing'; });
 }
 function lobbyHtml(s) {
   const code = s ? party.code : '····';
@@ -146,11 +255,11 @@ function renderLobby(s) {
 function renderStarted(s) {
   $('main').innerHTML = `<div class="stage">
     <h2>Let’s play!</h2>
-    <div class="row">${s.players.map(p => `<span class="who" style="${pv(p)}">${badge(p)}${esc(p.name)}</span>`).join('')}</div>
-    <p class="hint">The roll-off and the game itself come next. This screen is a placeholder for now.</p>
+    <div class="order">${(s.order || []).map((id, i) => { const p = byPid(s, id); return `<span>${badge(p)}<i>${ordinal(i + 1)}</i> ${esc(p.name)}</span>`; }).join('')}</div>
+    <p class="hint">The game itself comes next. This screen is a placeholder for now.</p>
   </div>`;
   $('foot').innerHTML = `<button class="btn" id="back">Back to the lobby</button>`;
-  $('back').onclick = () => party.commit(s => { s.phase = 'lobby'; });
+  $('back').onclick = () => party.commit(s => { s.phase = 'lobby'; s.rolloff = null; s.order = null; });
 }
 
 /* ---------- what happens when the game changes ---------- */
@@ -161,6 +270,8 @@ function onState(s, prev) {
     for (const p of s.players) if (!before.has(p.id)) { fresh.add(p.id); announce.push(p); }
   }
   if (removing && !s.players.some(p => p.id === removing)) removing = null;
+  if (s.phase !== 'rolloff') { ro.timers.forEach(clearTimeout); ro.timers = []; clearTimeout(ro.auto); ro.id = null; }
+  if (s.phase === 'rolloff' && s.rolloff) return rolloffChanged(s, prev);
   render();
   nextAnnouncement();
 }
@@ -193,7 +304,7 @@ function openParty(code, token, d) {
   party.connect();
 }
 function startGame() {
-  party.commit(s => { s.phase = 'rolloff'; });
+  party.commit(s => { if (s.phase !== 'lobby' || s.players.length < 2) return false; startRolloff(s); });
 }
 function removePlayer(id) {
   clearTimeout(removeTimer);

@@ -59,16 +59,32 @@ class Party {
     if (this.pending) { this.held = d; return; }
     this.set(d.state, d.v);
   }
+  // `mutate(state)` changes the game in place, or returns false if the change no longer makes sense. Several phones
+  // can act at once (everyone rolling for who goes first), so if another screen saved first, this one takes their
+  // version and makes its change again on top of it. Mutations must be written so that re-running them is safe.
   commit(mutate) {
     const next = structuredClone(this.state);
-    mutate(next);
+    if (mutate(next) === false) return this.queue;
     this.set(next);
     this.pending++;
     this.queue = this.queue.then(async () => {
-      try { const r = await api(`/api/parties/${this.code}/update`, { token: this.token, v: this.v, state: next }); this.v = r.v; }
-      catch (e) {
-        if (e.status === 409 && e.data && e.data.state) { this.held = null; this.set(e.data.state, e.data.v); }
-        else { toast(e.message); this.load().catch(() => {}); }
+      let send = next;
+      try {
+        for (let tries = 0; ; tries++) {
+          try { const r = await api(`/api/parties/${this.code}/update`, { token: this.token, v: this.v, state: send }); this.v = r.v; return; }
+          catch (e) {
+            if (!(e.status === 409 && e.data && e.data.state) || tries >= 6) throw e;
+            this.held = null;
+            const fresh = e.data.state;
+            this.v = e.data.v;
+            send = structuredClone(fresh);
+            if (mutate(send) === false) { this.set(fresh); return; }
+            this.set(send);
+          }
+        }
+      } catch (e) {
+        toast(e.status === 409 ? 'The game changed. Try again.' : e.message);
+        setTimeout(() => this.load().catch(() => {})); // after `pending` drops, so the server's version is shown
       } finally {
         if (--this.pending === 0 && this.held && this.held.v > this.v) { const h = this.held; this.held = null; this.set(h.state, h.v); }
       }
@@ -91,6 +107,35 @@ class Party {
     if (this.live) { this.live = false; this.onStatus?.(false); }
   }
   close() { this.closed = true; this.disconnect(); }
+}
+
+/* ---------- who goes first ---------- */
+// Everyone rolls one die on their phone. Highest goes first; if the top roll is tied, just those players roll again.
+// s.rolloff = { id, rounds: [{ ids: [player ids in this round], vals: { id: 1-6 } }], first: id or null }
+// Play then goes round in joining order, starting with the winner: s.order.
+const rollDie = n => `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="18" height="18" rx="4.5" fill="var(--pc)"/>${PIPS[n].map(([x, y]) => `<circle cx="${x * 5}" cy="${y * 5}" r="1.9" fill="var(--pi)"/>`).join('')}</svg>`;
+const lastRound = ro => ro.rounds[ro.rounds.length - 1];
+const byPid = (s, id) => s.players.find(p => p.id === id);
+const nameList = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+function startRolloff(s) {
+  s.phase = 'rolloff';
+  s.rolloff = { id: Date.now().toString(36) + d6(), rounds: [{ ids: s.players.map(p => p.id), vals: {} }], first: null };
+  s.order = null;
+}
+// Record rolls (a map of player id to value) for anyone in this round who hasn't rolled yet, then see if it's settled.
+function addRolls(s, rolls) {
+  if (s.phase !== 'rolloff' || !s.rolloff || s.rolloff.first) return false;
+  const rd = lastRound(s.rolloff);
+  const fresh = rd.ids.filter(id => !rd.vals[id] && rolls[id]);
+  if (!fresh.length) return false;
+  fresh.forEach(id => { rd.vals[id] = rolls[id]; });
+  if (!rd.ids.every(id => rd.vals[id])) return;
+  const max = Math.max(...rd.ids.map(id => rd.vals[id])), top = rd.ids.filter(id => rd.vals[id] === max);
+  if (top.length > 1) { s.rolloff.rounds.push({ ids: top, vals: {} }); return; }
+  s.rolloff.first = top[0];
+  const i = s.players.findIndex(p => p.id === top[0]);
+  s.order = [...s.players.slice(i), ...s.players.slice(0, i)].map(p => p.id);
 }
 
 /* ---------- keep the screen on, and reconnect when the app comes back ---------- */

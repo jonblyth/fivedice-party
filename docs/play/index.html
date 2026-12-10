@@ -32,8 +32,21 @@ input.codein { font: 700 1.8rem var(--display); letter-spacing: .3em; text-trans
 .me h2 { font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; }
 .me p { margin: 0; font-weight: 500; opacity: .92; }
 .others { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.others span { display: flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px 5px 5px; font: 600 1rem var(--display); }
+.others > span { display: flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px 5px 5px; font: 600 1rem var(--display); }
 .others .badge { font-size: .8rem; }
+/* who goes first: one big die to tap */
+.roll { display: grid; justify-items: center; gap: 14px; text-align: center; padding-top: 2vh; }
+.roll h2 { font-size: 1.9rem; line-height: 1.1; }
+.roll p { margin: 0; color: var(--muted); font-weight: 500; }
+.bigdie { border: 0; background: none; padding: 0; width: min(62vw, 250px); aspect-ratio: 1; }
+.bigdie svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 8px 0 color-mix(in srgb, var(--pc) 45%, #000)); }
+button.bigdie { animation: beg 1.3s ease-in-out infinite; }
+button.bigdie:active svg { transform: scale(.94); }
+@keyframes beg { 0%, 100% { transform: none; } 10% { transform: rotate(-7deg); } 20% { transform: rotate(6deg); } 30% { transform: none; } }
+.bigdie.spin { animation: tumble .25s linear infinite; }
+@keyframes tumble { 0%, 100% { transform: none; } 25% { transform: rotate(18deg) translateY(-6px); } 75% { transform: rotate(-18deg) translateY(-3px); } }
+.bigdie.out { opacity: .4; }
+.rollbtn { --pc: inherit; width: min(100%, 320px); }
 .center { text-align: center; }
 .big { font: 700 1.6rem/1.15 var(--display); margin: 0; }
 .dots::after { content: ""; animation: dots 1.4s steps(4) infinite; }
@@ -61,7 +74,60 @@ function render() {
   if (!s) { app.innerHTML = hello('Getting back into the party<span class="dots"></span>'); return; }
   if (!p) return renderJoin();
   if (s.phase === 'lobby') return renderLobby(s, p);
+  if (s.phase === 'rolloff' && s.rolloff) return renderRolloff(s, p);
   renderStarted(s, p);
+}
+
+/* ---------- who goes first ---------- */
+let spinning = null; // the roll id this phone is mid-throw for
+function renderRolloff(s, p) {
+  const r = s.rolloff, rd = lastRound(r), k = r.rounds.length - 1;
+  const mineNow = rd.ids.includes(p.id), v = rd.vals[p.id];
+  const myLast = (() => { for (let j = k; j >= 0; j--) if (r.rounds[j].vals[p.id]) return r.rounds[j].vals[p.id]; return 0; })();
+  let head, body, die;
+  if (r.first) {
+    const w = byPid(s, r.first), pos = s.order.indexOf(p.id) + 1;
+    head = r.first === p.id ? 'You go first! 🎉' : `${w.name} goes first`;
+    body = r.first === p.id ? 'Get ready to roll.' : `You’re ${ordinal(pos)}. Watch the big screen.`;
+    die = `<div class="bigdie">${rollDie(myLast || 1)}</div>`;
+  } else if (spinning === rd.ids.join() + ':' + k) {
+    head = 'Rolling…'; body = ''; die = `<div class="bigdie spin" id="spin">${rollDie(d6())}</div>`;
+  } else if (mineNow && !v) {
+    head = k ? 'Tie! Roll again!' : 'Who goes first?';
+    body = k ? 'Highest roll goes first.' : 'Tap the die to roll. Highest roll goes first!';
+    die = `<button class="bigdie" id="rollme" aria-label="Roll">${rollDie(myLast || 6)}</button>`;
+  } else if (mineNow) {
+    const left = rd.ids.filter(id => !rd.vals[id]).map(id => byPid(s, id).name);
+    head = `You rolled ${v}!`; body = left.length ? `Waiting for ${nameList(left)}…` : '';
+    die = `<div class="bigdie">${rollDie(v)}</div>`;
+  } else {
+    head = `You rolled ${myLast}`; body = `${nameList(rd.ids.map(id => byPid(s, id).name))} are rolling again for first place.`;
+    die = `<div class="bigdie out">${rollDie(myLast || 1)}</div>`;
+  }
+  app.innerHTML = `${hello('')}<div class="roll" style="${pv(p)}">${die}<h2>${esc(head)}</h2>${body ? `<p>${esc(body)}</p>` : ''}
+    ${mineNow && !v && !r.first && !spinning ?`<button class="btn big primary rollbtn" id="rollbtn">Roll!</button>` : ''}</div>`;
+  const go = () => rollMine(s, p);
+  document.getElementById('rollme')?.addEventListener('click', go);
+  document.getElementById('rollbtn')?.addEventListener('click', go);
+}
+// Throw: the die tumbles here for a moment, then the value goes to the game (and so to the big screen).
+function rollMine(s, p) {
+  const r = s.rolloff, k = r.rounds.length - 1, key = lastRound(r).ids.join() + ':' + k;
+  if (spinning) return;
+  spinning = key; render();
+  const iv = setInterval(() => { const el = document.getElementById('spin'); if (el) el.innerHTML = rollDie(d6()); }, 90);
+  const v = d6();
+  setTimeout(() => {
+    clearInterval(iv); spinning = null;
+    navigator.vibrate?.(40);
+    if (!party) return;
+    party.commit(st => {
+      // only if it's still this round and this player still hasn't rolled in it
+      if (st.phase !== 'rolloff' || !st.rolloff || st.rolloff.id !== r.id || st.rolloff.rounds.length - 1 !== k) return false;
+      return addRolls(st, { [p.id]: v });
+    });
+    render();
+  }, calm ? 200 : 750);
 }
 
 function renderJoin() {
@@ -93,7 +159,7 @@ function renderLobby(s, p) {
 }
 function renderStarted(s, p) {
   app.innerHTML = `${hello('')}
-    <div class="me" style="${pv(p)}">${badge(p)}<h2>Here we go, ${esc(p.name)}!</h2><p>Look at the big screen.</p></div>
+    <div class="me" style="${pv(p)}">${badge(p)}<h2>Here we go, ${esc(p.name)}!</h2><p>${s.order ? `You’re ${ordinal(s.order.indexOf(p.id) + 1)}. ` : ''}Look at the big screen.</p></div>
     <p class="center muted">Your scorecard and dice will appear here once the game itself is built.</p>`;
 }
 
