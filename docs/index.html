@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Henry Fivedice Party</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fivedice Party">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+/* The big screen: an iPad on the table, usually landscape. Everything is sized to read from across the room. */
+body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px); }
+.host { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 2.2vh;
+  padding: max(2.5vh, env(safe-area-inset-top, 0px)) max(3vw, env(safe-area-inset-right, 0px)) max(2.5vh, env(safe-area-inset-bottom, 0px)) max(3vw, env(safe-area-inset-left, 0px)); }
+.top { display: flex; align-items: center; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.brand svg { width: 2.4em; height: 2.4em; transform: rotate(-8deg); flex: none; }
+.brand h1 { font-size: 1.7em; line-height: 1; white-space: nowrap; }
+.tag { font: 700 .45em var(--body); letter-spacing: .1em; text-transform: uppercase; background: var(--fg); color: var(--bg); border-radius: 99px; padding: 3px 9px; vertical-align: .45em; margin-left: 6px; }
+.pill { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 8px 16px; font-weight: 600; font-size: .8em; min-height: 44px; white-space: nowrap; }
+.pill.ask { background: var(--c-yellow); color: var(--c-yellow-ink); border-color: var(--c-yellow); animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 0%, 100% { transform: none; } 50% { transform: scale(1.05); } }
+.conn { font-size: .75em; font-weight: 600; color: var(--muted); white-space: nowrap; }
+
+/* ---------- lobby ---------- */
+.lobby { min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3vw; }
+.joincard { background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 3.5vh 2.5vw; display: grid; align-content: center; justify-items: center; gap: 2vh; text-align: center; min-height: 0; }
+.joincard h2 { font-size: 1.6em; line-height: 1.1; }
+.qr { background: #fff; border-radius: 20px; padding: 14px; width: min(100%, 38vh); aspect-ratio: 1; box-shadow: 0 6px 24px rgb(0 0 0 / .08); }
+.qr svg { display: block; width: 100%; height: 100%; }
+.or { color: var(--muted); font-size: .85em; font-weight: 500; margin: 0; }
+.or b { color: var(--fg); font-weight: 600; -webkit-user-select: text; user-select: text; }
+.code { font: 700 4.2em/1 var(--display); letter-spacing: .12em; color: var(--c-red); margin-right: -.12em; -webkit-user-select: text; user-select: text; }
+.code.wait { color: var(--line); }
+
+.players { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.8vh; min-height: 0; }
+.players h2 { font-size: 1.35em; display: flex; align-items: baseline; gap: 10px; }
+.players h2 small { font: 600 .65em var(--body); color: var(--muted); }
+.slots { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.6vh 1.4vw; min-height: 0; }
+.slot { border-radius: 24px; border: 3px dashed var(--line); display: flex; align-items: center; gap: .7em; padding: 0 1.1em; min-height: 0; color: var(--muted); font: 600 1em var(--display); position: relative; }
+.slot.empty::before { content: ""; width: 1.9em; height: 1.9em; border-radius: 26%; border: 3px dashed var(--line); transform: rotate(-6deg); flex: none; }
+.slot.taken { border: 0; background: var(--pc); color: var(--pi); box-shadow: 0 6px 0 color-mix(in srgb, var(--pc) 55%, #000); }
+.slot.taken .badge { font-size: 1.5em; background: var(--surface); color: var(--pc); box-shadow: none; }
+.slot .nm { font: 700 1.55em/1.05 var(--display); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot.fresh { animation: popin .6s cubic-bezier(.3, 1.6, .5, 1); }
+.slot .rm { border: 0; background: color-mix(in srgb, var(--pi) 18%, transparent); color: inherit; border-radius: 99px; min-width: 44px; height: 44px; font-size: 1.1rem; font-weight: 700; flex: none; padding: 0 12px; }
+.slot .rm.sure { background: var(--surface); color: var(--c-red); font-size: .8rem; }
+
+.foot { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 76px; }
+.go { --pc: var(--c-green); --pi: var(--c-green-ink); font-size: 1.5em !important; min-height: 76px !important; padding-inline: 48px !important; border-radius: 22px; box-shadow: 0 6px 0 color-mix(in srgb, var(--pc) 55%, #000); animation: popin .5s cubic-bezier(.3, 1.6, .5, 1); }
+.go:active { transform: translateY(4px); box-shadow: 0 2px 0 color-mix(in srgb, var(--pc) 55%, #000); }
+.hint { color: var(--muted); font: 600 1.05em var(--display); margin: 0; }
+
+/* ---------- placeholders while the game itself is being built ---------- */
+.stage { min-height: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; text-align: center; }
+.stage h2 { font-size: 3em; }
+.stage .row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; font-size: 1.6em; }
+.stage .who { display: flex; align-items: center; gap: .4em; font: 700 1em var(--display); }
+
+@media (orientation: portrait) {
+  .lobby { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .joincard { grid-template-columns: auto 1fr; text-align: left; justify-items: start; padding: 2.5vh 4vw; gap: 1vh 4vw; }
+  .joincard .qr { grid-row: span 3; width: 24vh; }
+  .code { font-size: 3.4em; }
+}
+</style>
+</head>
+<body>
+<div class="host" id="app">
+  <header class="top">
+    <div class="brand"><span id="logo"></span><h1>Henry Fivedice<span class="tag">Party</span></h1></div>
+    <span class="conn" id="conn"></span>
+    <button class="pill" id="sound" hidden></button>
+    <button class="pill" id="newparty" hidden>New party</button>
+  </header>
+  <main id="main" style="min-height:0;display:grid"></main>
+  <footer class="foot" id="foot"></footer>
+</div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script src="vendor/qrcode.js"></script>
+<script src="shared.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script>
+const HOST_KEY = 'fivedice-party-host';
+const $ = id => document.getElementById(id);
+$('logo').innerHTML = LOGO;
+let party = null, fresh = new Set(), removing = null, removeTimer = null;
+const S = () => party && party.state;
+
+/* ---------- the QR code phones scan ---------- */
+const joinUrl = code => new URL('play/?c=' + code, location.href).href;
+const shortUrl = () => new URL('play/', location.href).href.replace(/^https?:\/\//, '').replace(/\/$/, '');
+function qrSvg(text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR code to join the party"><path d="${d}" fill="#191C2B"/></svg>`;
+}
+
+/* ---------- drawing ---------- */
+function render() {
+  const s = S();
+  $('newparty').hidden = !s || s.phase !== 'lobby';
+  if (!s) { $('main').innerHTML = lobbyHtml(null); $('foot').innerHTML = ''; return; }
+  if (s.phase === 'lobby') return renderLobby(s);
+  renderStarted(s);
+}
+function lobbyHtml(s) {
+  const code = s ? party.code : '····';
+  const players = s ? s.players : [];
+  const slots = Array.from({ length: MAX_PLAYERS }, (_, i) => {
+    const p = players[i];
+    if (!p) return `<div class="slot empty">${i < 2 && players.length < 2 ? 'Waiting for a player…' : 'Free seat'}</div>`;
+    const sure = removing === p.id;
+    return `<div class="slot taken${fresh.has(p.id) ? ' fresh' : ''}" style="${pv(p)}">${badge(p)}<span class="nm">${esc(p.name)}</span>
+      <button class="rm${sure ? ' sure' : ''}" data-rm="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${sure ? 'Remove?' : '✕'}</button></div>`;
+  }).join('');
+  return `<div class="lobby">
+    <section class="joincard">
+      <h2>Join on your phone</h2>
+      <div class="qr">${s ? qrSvg(joinUrl(code)) : ''}</div>
+      <p class="or">Scan the code, or go to <b>${esc(shortUrl())}</b> and enter</p>
+      <div class="code${s ? '' : ' wait'}" aria-label="Party code ${esc(code.split('').join(' '))}">${esc(code)}</div>
+    </section>
+    <section class="players">
+      <h2>Players <small>${players.length} of ${MAX_PLAYERS}</small></h2>
+      <div class="slots">${slots}</div>
+    </section>
+  </div>`;
+}
+function renderLobby(s) {
+  $('main').innerHTML = lobbyHtml(s);
+  fresh.clear();
+  const n = s.players.length;
+  $('foot').innerHTML = n >= 2
+    ? `<button class="btn big primary go" id="go">Start The Game!</button>`
+    : `<p class="hint">${n ? 'One more player to go!' : 'Up to six players can join. You need at least two to start.'}</p>`;
+  if ($('go')) $('go').onclick = startGame;
+  document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => removePlayer(b.dataset.rm));
+}
+function renderStarted(s) {
+  $('main').innerHTML = `<div class="stage">
+    <h2>Let’s play!</h2>
+    <div class="row">${s.players.map(p => `<span class="who" style="${pv(p)}">${badge(p)}${esc(p.name)}</span>`).join('')}</div>
+    <p class="hint">The roll-off and the game itself come next. This screen is a placeholder for now.</p>
+  </div>`;
+  $('foot').innerHTML = `<button class="btn" id="back">Back to the lobby</button>`;
+  $('back').onclick = () => party.commit(s => { s.phase = 'lobby'; });
+}
+
+/* ---------- what happens when the game changes ---------- */
+let announce = [], announcing = false;
+function onState(s, prev) {
+  if (prev && prev.phase === 'lobby' && s.phase === 'lobby') {
+    const before = new Set(prev.players.map(p => p.id));
+    for (const p of s.players) if (!before.has(p.id)) { fresh.add(p.id); announce.push(p); }
+  }
+  if (removing && !s.players.some(p => p.id === removing)) removing = null;
+  render();
+  nextAnnouncement();
+}
+// "Sam has entered the game!", one at a time if several people join at once
+function nextAnnouncement() {
+  if (announcing || !announce.length) return;
+  const p = announce.shift(); announcing = true;
+  shout(p.name, 'has entered the game!', p);
+  sfx.chime(); setTimeout(() => sfx.cheer(1.6), 120);
+  if (!calm) FX.confetti([css(`--c-${p.color}`), css('--gold'), css('--c-blue'), css('--c-green')]);
+  setTimeout(() => { announcing = false; nextAnnouncement(); }, 2200);
+}
+
+/* ---------- host actions ---------- */
+async function newParty() {
+  party?.close(); party = null; render();
+  try {
+    const d = await api('/api/parties', {});
+    store.set(HOST_KEY, { code: d.code, token: d.token });
+    openParty(d.code, d.token, d);
+  } catch (e) {
+    $('main').innerHTML = `<div class="stage"><h2>Hmm.</h2><p class="hint">${esc(e.message)}</p></div>`;
+    $('foot').innerHTML = `<button class="btn big primary" id="retry">Try again</button>`;
+    $('retry').onclick = newParty;
+  }
+}
+function openParty(code, token, d) {
+  party = new Party(code, token, { onState, onStatus: paintConn });
+  if (d) party.set(d.state, d.v);
+  party.connect();
+}
+function startGame() {
+  party.commit(s => { s.phase = 'rolloff'; });
+}
+function removePlayer(id) {
+  clearTimeout(removeTimer);
+  if (removing !== id) { removing = id; render(); removeTimer = setTimeout(() => { removing = null; render(); }, 3000); return; }
+  removing = null;
+  api(`/api/parties/${party.code}/leave`, { token: party.token, id }).catch(e => toast(e.message));
+}
+$('newparty').onclick = () => {
+  const n = S()?.players.length;
+  if (n && !confirm('Start a new party? Everyone will need to join again with the new code.')) return;
+  newParty();
+};
+function paintConn(on) { $('conn').innerHTML = on ? '' : '<span class="live"></span>Reconnecting…'; }
+
+/* ---------- sound: the iPad needs one tap before it can play anything ---------- */
+function paintSound() {
+  const b = $('sound');
+  b.hidden = false;
+  const running = ac && ac.state === 'running';
+  b.className = 'pill' + (soundOn && !running ? ' ask' : '');
+  b.textContent = !soundOn ? '🔇 Sound off' : running ? '🔊 Sound on' : '🔈 Tap for sound';
+}
+$('sound').onclick = () => {
+  const running = ac && ac.state === 'running';
+  if (soundOn && !running) { audio(); sfx.chime(); }
+  else setSound(!soundOn);
+  setTimeout(paintSound, 250);
+};
+document.addEventListener('click', () => setTimeout(paintSound, 250));
+paintSound();
+
+/* ---------- start up ---------- */
+document.addEventListener('visibilitychange', () => {
+  if (!party) return;
+  if (document.hidden) return party.disconnect();
+  if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+  wake(); party.load().catch(() => {}).then(() => party.connect());
+});
+addEventListener('pagehide', () => party?.disconnect());
+
+(async function start() {
+  render();
+  const saved = store.get(HOST_KEY);
+  if (saved) {
+    try { const d = await api(`/api/parties/${saved.code}`); return openParty(saved.code, saved.token, d); }
+    catch (e) { if (e.status !== 404) { toast(e.message); return openParty(saved.code, saved.token); } }
+  }
+  newParty();
+})();
+</script>
+</body>
+</html>

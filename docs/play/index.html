@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Join · Henry Fivedice Party</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fivedice Party">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+/* The phone: one player's own screen. */
+.phone { min-height: 100vh; min-height: 100dvh; width: min(100%, 480px); margin: 0 auto; display: grid; align-content: start; gap: 18px;
+  padding: max(18px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); }
+.hello { text-align: center; padding-top: 3vh; }
+.hello svg { width: 64px; height: 64px; transform: rotate(-8deg); }
+.hello h1 { font-size: 1.9rem; margin-top: 6px; line-height: 1.1; }
+.hello p { margin: 4px 0 0; color: var(--muted); }
+.tag { font: 700 .62rem var(--body); letter-spacing: .1em; text-transform: uppercase; background: var(--fg); color: var(--bg); border-radius: 99px; padding: 2px 8px; vertical-align: .5em; margin-left: 5px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px; display: grid; gap: 12px; }
+.card label { font: 700 .74rem var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: -6px; }
+input.codein { font: 700 1.8rem var(--display); letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+.chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bg); border-radius: 14px; padding: 8px 8px 8px 14px; font-weight: 600; }
+.chip b { font: 700 1.4rem var(--display); letter-spacing: .14em; color: var(--c-red); }
+.chip .linkbtn { padding: 8px; }
+.join { --pc: var(--c-red); --pi: var(--c-red-ink); }
+
+/* waiting in the lobby: your colour, big */
+.me { --r: 28px; border-radius: var(--r); background: var(--pc); color: var(--pi); padding: 28px 20px; text-align: center; display: grid; justify-items: center; gap: 10px; box-shadow: 0 8px 0 color-mix(in srgb, var(--pc) 55%, #000); animation: popin .6s cubic-bezier(.3, 1.6, .5, 1); }
+.me .badge { font-size: 2.6rem; background: var(--surface); color: var(--pc); box-shadow: none; }
+.me h2 { font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; }
+.me p { margin: 0; font-weight: 500; opacity: .92; }
+.others { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.others span { display: flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px 5px 5px; font: 600 1rem var(--display); }
+.others .badge { font-size: .8rem; }
+.center { text-align: center; }
+.big { font: 700 1.6rem/1.15 var(--display); margin: 0; }
+.dots::after { content: ""; animation: dots 1.4s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+</style>
+</head>
+<body>
+<div class="phone" id="app"></div>
+
+<script src="../shared.js"></script>
+<script>
+const ME_KEY = 'fivedice-party-me', NAME_KEY = 'fivedice-party-name';
+const app = document.getElementById('app');
+let party = null, me = store.get(ME_KEY), form = { code: '', name: store.get(NAME_KEY) || '', err: '', busy: false, editCode: false }, note = '';
+const params = new URLSearchParams(location.search);
+const fromQr = (params.get('c') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+form.code = fromQr || '';
+
+const hello = sub => `<div class="hello">${LOGO}<h1>Henry Fivedice<span class="tag">Party</span></h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
+const mine = s => s && me ? s.players.find(p => p.id === me.id) : null;
+
+function render() {
+  const s = party?.state, p = mine(s);
+  if (!me) return renderJoin();
+  if (!s) { app.innerHTML = hello('Getting back into the party<span class="dots"></span>'); return; }
+  if (!p) return renderJoin();
+  if (s.phase === 'lobby') return renderLobby(s, p);
+  renderStarted(s, p);
+}
+
+function renderJoin() {
+  const known = form.code.length === 4 && !form.editCode;
+  app.innerHTML = `${hello(note || 'Look at the big screen for the party code.')}
+    <form class="card join" id="joinform" autocomplete="off">
+      ${known
+        ? `<div class="chip"><span>Party <b>${esc(form.code)}</b></span><button type="button" class="linkbtn" id="edit">Change</button></div>`
+        : `<label for="code">Party code</label><input type="text" class="codein" id="code" maxlength="4" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(form.code)}">`}
+      <label for="name">Your name</label>
+      <input type="text" id="name" maxlength="16" autocapitalize="words" enterkeyhint="go" spellcheck="false" placeholder="Name" value="${esc(form.name)}">
+      <p class="err" id="err" role="alert">${esc(form.err)}</p>
+      <button class="btn big primary" ${form.busy ? 'disabled' : ''}>${form.busy ? 'Joining…' : 'Join the party!'}</button>
+    </form>`;
+  const code = document.getElementById('code'), name = document.getElementById('name');
+  if (code) code.oninput = () => { form.code = code.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (code.value !== form.code) code.value = form.code; };
+  name.oninput = () => { form.name = name.value; };
+  if (document.getElementById('edit')) document.getElementById('edit').onclick = () => { form.editCode = true; renderJoin(); document.getElementById('code').focus(); };
+  document.getElementById('joinform').onsubmit = e => { e.preventDefault(); join(); };
+}
+function renderLobby(s, p) {
+  const others = s.players.filter(o => o.id !== p.id);
+  app.innerHTML = `${hello('')}
+    <div class="me" style="${pv(p)}">${badge(p)}<h2>You’re in, ${esc(p.name)}!</h2><p>Watch the big screen. The game starts when the host taps Start.</p></div>
+    <p class="center muted">${others.length ? 'Also here:' : 'Nobody else yet'}</p>
+    <div class="others">${others.map(o => `<span>${badge(o)}${esc(o.name)}</span>`).join('')}</div>
+    <button class="linkbtn" id="leave">Leave the party</button>`;
+  document.getElementById('leave').onclick = leave;
+}
+function renderStarted(s, p) {
+  app.innerHTML = `${hello('')}
+    <div class="me" style="${pv(p)}">${badge(p)}<h2>Here we go, ${esc(p.name)}!</h2><p>Look at the big screen.</p></div>
+    <p class="center muted">Your scorecard and dice will appear here once the game itself is built.</p>`;
+}
+
+/* ---------- joining and leaving ---------- */
+async function join() {
+  const name = form.name.replace(/\s+/g, ' ').trim();
+  if (form.code.length !== 4) { form.err = 'The party code has four letters.'; return renderJoin(); }
+  if (!name) { form.err = 'Type your name first.'; return renderJoin(); }
+  form.busy = true; form.err = ''; note = ''; renderJoin();
+  try {
+    const d = await api(`/api/parties/${form.code}/join`, { name });
+    me = { code: d.code, id: d.id, token: d.token };
+    store.set(ME_KEY, me); store.set(NAME_KEY, name);
+    form.busy = false; form.editCode = false;
+    openParty(d);
+  } catch (e) {
+    form.busy = false; form.err = e.message; renderJoin();
+  }
+}
+async function leave() {
+  const m = me;
+  forget('');
+  try { await api(`/api/parties/${m.code}/leave`, { token: m.token }); } catch (e) {}
+}
+// Stop being in this party (left, removed, or the party has gone) and show the join form.
+function forget(why) {
+  party?.close(); party = null; me = null; store.set(ME_KEY, null);
+  note = why; form.err = ''; render();
+}
+function openParty(d) {
+  party?.close();
+  party = new Party(me.code, me.token, { onState });
+  if (d) party.set(d.state, d.v);
+  party.connect();
+}
+function onState(s, prev) {
+  if (!mine(s)) {
+    // the host took you out of the lobby, or the party moved on without you
+    if (s.phase === 'lobby') return forget(mine(prev) ? 'You were taken out of the party. You can join again.' : '');
+    return forget('That game started without you.');
+  }
+  render();
+}
+
+/* ---------- start up ---------- */
+document.addEventListener('visibilitychange', () => {
+  if (!party) return;
+  if (document.hidden) return party.disconnect();
+  wake(); party.load().catch(e => { if (e.status === 404) forget('That party has ended.'); }).then(() => party?.connect());
+});
+addEventListener('pagehide', () => party?.disconnect());
+
+(async function start() {
+  // a code in the link that's for a different party means this phone is joining something new
+  if (me && fromQr && fromQr !== me.code) { me = null; store.set(ME_KEY, null); }
+  render();
+  if (!me) return document.getElementById('name')?.focus();
+  try { openParty(await api(`/api/parties/${me.code}`)); }
+  catch (e) { if (e.status === 404) forget('That party has ended.'); else { toast(e.message); openParty(); } }
+})();
+</script>
+</body>
+</html>
