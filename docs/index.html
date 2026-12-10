@@ -107,6 +107,10 @@ body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px
 .steps i.on { background: var(--pc); }
 .panel .next { font: 600 .85em var(--body); color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .panel .next .badge { font-size: .75em; }
+.panel .btn.take { animation: popin .5s cubic-bezier(.3, 1.6, .5, 1); background: var(--surface); border: 2px solid var(--pc); font: 700 1.05em var(--display); min-height: 54px; padding-inline: 22px; border-radius: 16px; }
+.takectl { display: flex; gap: 10px; width: 100%; }
+.takectl .btn { flex: 1; min-height: 62px; font-size: 1.05em; border-radius: 16px; }
+.panel button.d { border: 0; background: none; cursor: pointer; }
 .panel .round { font: 700 .8em var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .results { width: 100%; display: grid; gap: 1.2vh; }
 .results div { display: flex; align-items: center; gap: 12px; padding: 1.2vh 16px; border-radius: 16px; background: var(--surface); font: 700 1.05em var(--display); }
@@ -384,11 +388,13 @@ function renderGame(s) {
   const isCur = p => p.id === cid;
   const hype = hypeCheck(s);
   syncHype(s, hype);
+  const taking = !over && takingOver(s);
   const cell = (p, c) => {
     const v = p.scores[c.id], key = `${p.id}:${c.id}`;
     const cls = [isCur(p) ? 'cur' : '', lastCell === key ? 'pop' : '', landedCell === key ? 'landed' : ''].join(' ');
     if (v != null) return `<div class="c ${cls} ${v === 0 ? 'zero' : ''}" style="${pv(p)}" data-cell="${key}">${v}</div>`;
     const hot = hype && hype.pid === p.id && hype.c.id === c.id;
+    if (taking && isCur(p) && s.roll.n > 0) { const x = scoreFor(c, s.roll.dice, p); return `<button class="c cur pick ${x ? '' : 'nil'} ${hostSel === c.id ? 'sel' : ''}" style="${pv(p)}" data-hc="${c.id}" data-cell="${key}" aria-label="${c.label}: ${x}">${x}</button>`; }
     return `<div class="c ${cls} ${hot ? 'hot' : ''} ${over ? 'blank' : ''}" style="${pv(p)}" data-cell="${key}">${hot ? '🤞' : over ? '–' : ''}</div>`;
   };
   const lab = (title, hint, icon = '', extra = '') => `<div class="lab ${extra}">${icon}<span>${title}${hint ? `<i>${hint}</i>` : ''}</span></div>`;
@@ -397,7 +403,7 @@ function renderGame(s) {
   h += lab('Upper total', 'Par is 3 of each', '', 'tot') + cols.map(p => { const t = T[p.id], d = t.up - t.par; return `<div class="c sum ${isCur(p) ? 'cur' : ''}" style="${pv(p)}">${t.up}${t.par ? `<small class="${d >= 0 ? 'ahead' : ''}">${d >= 0 ? '+' : '−'}${Math.abs(d)} par</small>` : ''}</div>`; }).join('');
   h += lab('Bonus', '35 for 63+', '', 'tot brk') + cols.map(p => { const t = T[p.id]; return `<div class="c sum brk ${isCur(p) ? 'cur' : ''}" style="${pv(p)}">${t.bonus ? '<span class="earned">35</span>' : t.upFilled ? '0' : `<small>needs ${63 - t.up}</small>`}</div>`; }).join('');
   for (const c of LOWER) h += lab(c.id === 'wowzer' ? 'Wowzer<span class="wowtag">50</span>' : c.short, '') + cols.map(p => cell(p, c)).join('');
-  h += lab('Wowzer bonus', '', '', 'last tot') + cols.map(p => { const key = `${p.id}:wb`; return `<div class="c sum last ${isCur(p) ? 'cur' : ''} ${lastCell === key ? 'pop' : ''} ${landedCell === key ? 'landed' : ''}" style="${pv(p)}" data-cell="${key}">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`; }).join('');
+  h += lab('Wowzer bonus', '', '', 'last tot') + cols.map(p => { const key = `${p.id}:wb`; if (taking && isCur(p) && s.roll.n > 0 && canBonus(p, s.roll.dice)) return `<button class="c cur pick last ${hostSel === 'wb' ? 'sel' : ''}" style="${pv(p)}" data-hc="wb" data-cell="${key}" aria-label="Wowzer bonus: 100">100</button>`; return `<div class="c sum last ${isCur(p) ? 'cur' : ''} ${lastCell === key ? 'pop' : ''} ${landedCell === key ? 'landed' : ''}" style="${pv(p)}" data-cell="${key}">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`; }).join('');
   $('main').innerHTML = `<div class="table"><div class="board ${over ? 'done' : ''}" style="--n:${cols.length}">${h}</div>${over ? `<section class="panel" style="${pv(curP(s))}"><div class="who">That’s the game!</div></section>` : panelHtml(s)}</div>`;
   $('foot').innerHTML = '';
   $('foot').hidden = true;
@@ -407,26 +413,65 @@ function panelHtml(s) {
   const p = curP(s), r = s.roll, round = roundOf(s);
   const n = s.order.length; let j = s.turn, next = null;
   for (let k = 0; k < n; k++) { j = (j + 1) % n; const q = byPid(s, s.order[j]); if (q.id !== p.id && used(q) < 13) { next = q; break; } }
+  const taking = takingOver(s), canHold = taking && r.n > 0 && r.n < 3 && !diceSpin;
   const dice = r.dice.map((v, k) => {
-    const spin = diceSpin && diceSpin[k];
-    return `<span class="d ${r.held[k] && r.n > 0 ? 'held' : ''} ${r.n === 0 ? 'idle' : ''} ${spin ? 'spin' : ''}">${bigDie(spin ? d6() : v, r.held[k] && r.n > 0)}</span>`;
+    const spin = diceSpin && diceSpin[k], tag = canHold ? 'button' : 'span';
+    return `<${tag} class="d ${r.held[k] && r.n > 0 ? 'held' : ''} ${r.n === 0 ? 'idle' : ''} ${spin ? 'spin' : ''}" ${canHold ? `data-hd="${k}" aria-label="Die showing ${v}${r.held[k] ? ', held' : ''}"` : ''}>${bigDie(spin ? d6() : v, r.held[k] && r.n > 0)}</${tag}>`;
   }).join('');
-  const what = r.n === 0 ? 'Roll the dice on your phone!' : r.n < 3 ? `Roll ${r.n} of 3` : 'Last roll: pick a box';
+  const what = taking ? (r.n === 0 ? `Playing for ${p.name}: roll the dice` : r.n < 3 ? `Roll ${r.n} of 3 · tap dice to hold, or pick a box on the scoreboard` : 'Last roll: pick a box on the scoreboard')
+    : r.n === 0 ? 'Roll the dice on your phone!' : r.n < 3 ? `Roll ${r.n} of 3` : 'Last roll: pick a box';
+  let ctl = '';
+  if (taking) {
+    const v = hostSel && r.n > 0 ? points(hostSel, r.dice, p) : null;
+    ctl = `<div class="takectl">${r.n < 3 ? `<button class="btn big ${hostSel ? '' : 'primary'}" id="hroll" ${diceSpin ? 'disabled' : ''}>${r.n === 0 ? 'Roll' : 'Roll again'}</button>` : ''}${hostSel && r.n > 0 ? `<button class="btn big primary" id="hscore">${v ? `Score ${v}` : 'Scratch'} · ${esc(byId[hostSel].short || byId[hostSel].label)}</button>` : ''}</div>`;
+  } else if (Date.now() - quietSince >= QUIET_MS) ctl = `<button class="btn take" id="take">Take ${esc(p.name)}’s turn</button>`;
   return `<section class="panel" style="${pv(p)}">
     <div class="round">Turn ${round} of 13</div>
     <div class="who">${badge(p)}<span>${esc(p.name)}</span></div>
     <p class="what">${what}</p>
     <div class="dice">${dice}</div>
     <div class="steps">${[1, 2, 3].map(k => `<i class="${r.n >= k ? 'on' : ''}"></i>`).join('')}</div>
+    ${ctl}
     ${next ? `<div class="next">Next up: ${badge(next)} ${esc(next.name)}</div>` : '<div class="next">Last turn of the game!</div>'}
   </section>`;
 }
 function playAgain() { party.commit(s => { if (s.phase !== 'over') return false; startRolloff(s); }); }
 $('endgame').onclick = () => { if (confirm('End this game and go back to the lobby? The scores will be lost.')) party.commit(s => { if (s.phase !== 'playing') return false; s.phase = 'lobby'; s.rolloff = null; s.order = null; }); };
 
+/* ---------- taking someone's turn on the iPad ---------- */
+// If the player whose turn it is goes quiet for ten seconds (no roll, hold or score), the iPad offers to play
+// their turn: tap dice to hold, roll, and pick a box on the scoreboard. It's only for that turn.
+const QUIET_MS = 10000;
+let quietSince = Date.now(), takeKey = null, hostSel = null;
+const turnKey = s => `${s.game}:${s.last?.id || 0}`;
+const takingOver = s => s.phase === 'playing' && takeKey === turnKey(s);
+setInterval(() => {
+  const s = S();
+  if (!s || s.phase !== 'playing' || takingOver(s) || $('take') || Date.now() - quietSince < QUIET_MS) return;
+  if (!document.querySelector('.bignum')) render();
+}, 1000);
+$('main').addEventListener('click', e => {
+  const s = S(); if (!s || !takingOver(s)) return;
+  const pid = curId(s), rid = s.roll.id;
+  if (e.target.closest('#hroll')) { hostSel = null; const fresh = Array.from({ length: 5 }, d6); return party.commit(st => rollDice(st, pid, rid, fresh)); }
+  if (e.target.closest('#hscore')) { const cid = hostSel; hostSel = null; return party.commit(st => scoreBox(st, pid, rid, cid)); }
+  const d = e.target.closest('[data-hd]');
+  if (d) { const k = +d.dataset.hd; return party.commit(st => holdDie(st, pid, rid, k, !st.roll.held[k])); }
+  const c = e.target.closest('[data-hc]');
+  if (c) { const cid = c.dataset.hc; if (hostSel === cid) { hostSel = null; return party.commit(st => scoreBox(st, pid, rid, cid)); } hostSel = cid; render(); }
+});
+$('main').addEventListener('click', e => {
+  if (!e.target.closest('#take')) return;
+  const s = S(); if (!s || s.phase !== 'playing') return;
+  takeKey = turnKey(s); hostSel = null; render();
+});
+
 // What changed in the game: dice rolled, a score, the end.
 function gameChanged(s, prev) {
   const was = prev && (prev.phase === 'playing' || prev.phase === 'over') && prev.game === s.game && prev.roll ? prev : null;
+  // anything happening on this turn resets the ten-second clock; a new turn ends any takeover
+  if (!was || turnKey(s) !== turnKey(was) || s.roll.id !== was.roll.id || s.roll.held.some((h, k) => h !== was.roll.held[k])) quietSince = Date.now();
+  if (!was || turnKey(s) !== turnKey(was)) { takeKey = null; hostSel = null; }
   if (was && s.roll.id !== was.roll.id && s.roll.n > was.roll.n) rollDice3(s.roll, was.roll.held);
   const L = s.last;
   if (!was || !L || L.id === was.last?.id) return render();
