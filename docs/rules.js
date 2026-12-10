@@ -68,7 +68,7 @@ function standings(s) {
 
 /* ---------- turns ---------- */
 // s.order: player ids in playing order. s.turn: index into it. s.roll: the dice for the turn under way.
-// s.last: the latest score, so every screen can celebrate it. s.round: 1-13 (the round under way).
+// s.last: the latest score, so every screen can celebrate it.
 const newRoll = (id = 0, dice = [1, 2, 3, 4, 5]) => ({ dice, held: [false, false, false, false, false], n: 0, id, log: [] });
 const curId = s => s.order[s.turn];
 const curP = s => byPid(s, curId(s));
@@ -79,6 +79,7 @@ function startGame(s) {
   s.turn = 0;
   s.roll = newRoll((s.roll?.id || 0) + 1);
   s.last = null; s.winners = null;
+  s.history = []; // everyone's total at the end of each round, for the round-by-round commentary
   s.game = (s.game || 0) + 1;
 }
 // Each change below names the roll it was made against (rollId), so if it's re-applied after another screen saved
@@ -103,6 +104,7 @@ function scoreBox(s, pid, rollId, cid) {
   if (cid === 'wb') p.wb++; else p.scores[cid] = v;
   s.last = { pid, c: cid, v, id: (s.last?.id || 0) + 1, rolls: s.roll.log, round };
   s.roll = newRoll(s.roll.id + 1, d);
+  if (finishedS(s) || roundOf(s) > round) (s.history ||= []).push(Object.fromEntries(s.players.map(q => [q.id, totals(q).grand])));
   if (finishedS(s)) { s.phase = 'over'; s.winners = leadersS(s); return; }
   // next player who still has turns left
   do s.turn = (s.turn + 1) % s.order.length; while (used(curP(s)) >= 13);

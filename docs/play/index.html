@@ -75,6 +75,7 @@ body:has(.phone.game) { overflow: hidden; height: 100%; }
 .upnext.soon { color: var(--pc); }
 .over { text-align: center; display: grid; gap: 6px; }
 .over b { font: 700 1.5rem var(--display); }
+.over .medal { font-size: 3.4rem; line-height: 1; animation: popin .7s cubic-bezier(.3, 1.6, .5, 1); }
 @media (max-height: 760px) {
   .board { grid-template-rows: max-content repeat(16, minmax(25px, 1fr)); }
   .board .lab { font-size: .8rem; gap: 5px; padding: 0 6px; }
@@ -249,11 +250,14 @@ function renderGame(s, p) {
   if (pick && canBonus(p, r.dice) && wbShown !== r.id) { wbShown = r.id; document.querySelector('[data-c="wb"]')?.scrollIntoView({ block: 'nearest' }); }
   landed = null;
 }
-let landed = null, wbShown = null;
+let landed = null, wbShown = null, revealAt = 0;
 function trayHtml(s, p) {
   if (s.phase === 'over') {
+    // keep it secret until the big screen has said "And the winner is…"
+    if (Date.now() < revealAt) return `<div class="over"><b>And the winner is…</b><span class="muted">Look at the big screen! 🥁</span></div>`;
     const row = standings(s).find(x => x.p.id === p.id);
-    return `<div class="over"><b>${row.place === 1 ? (s.winners.length > 1 ? 'You tied for first! 🎉' : 'You won! 🏆') : `You came ${ordinal(row.place)}`}</b><span class="muted">with ${row.t} points. Look at the big screen!</span></div>`;
+    const medal = ['🏆', '🥈', '🥉'][row.place - 1] || '🎲';
+    return `<div class="over"><span class="medal">${medal}</span><b>${row.place === 1 ? (s.winners.length > 1 ? 'You tied for first!' : 'You won!') : `You came ${ordinal(row.place)}`}</b><span class="muted">with ${row.t} points</span></div>`;
   }
   const r = s.roll, mine = isMine(s, p), cur = curP(s);
   const canHold = mine && r.n > 0 && r.n < 3 && !spinning2;
@@ -370,6 +374,7 @@ function onState(s, prev) {
   }
   const p = mine(s);
   if (s.phase !== 'playing') selected = null;
+  if (s.phase === 'over' && prev && prev.phase === 'playing') { revealAt = Date.now() + (calm ? 1500 : 5200); setTimeout(render, (calm ? 1500 : 5200) + 50); }
   if (prev && s.roll && prev.roll && s.phase === 'playing') {
     if (s.roll.id !== prev.roll.id && s.roll.n > prev.roll.n) animateRoll(s.roll, prev.roll.held);
     if (curId(s) !== curId(prev) || s.game !== prev.game) { selected = null; if (curId(s) === p.id) setTimeout(() => yourTurn(p), 300); }

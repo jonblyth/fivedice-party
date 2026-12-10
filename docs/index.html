@@ -121,6 +121,68 @@ body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px
   .panel .dice { grid-column: 1 / -1; }
 }
 
+/* ---------- end-of-round news ---------- */
+.roundup { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: var(--scrim); pointer-events: none; animation: fadein .3s ease; padding: 4vh 4vw; }
+.roundup.bye { opacity: 0; transition: opacity .45s; }
+@keyframes fadein { from { opacity: 0; } }
+.ru { width: min(860px, 100%); background: var(--surface); border-radius: 30px; border: 4px solid var(--pc); padding: 3.4vh 3vw; display: grid; justify-items: center; gap: 1.4vh; text-align: center; box-shadow: 0 20px 60px rgb(0 0 0 / .3); animation: popin .55s cubic-bezier(.3, 1.6, .5, 1); }
+.ru-tag { font: 700 .8em var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ru-head { font: 700 clamp(2rem, 5.4vw, 4rem)/1.02 var(--display); color: var(--pc); -webkit-text-stroke: 7px var(--surface); paint-order: stroke fill; filter: drop-shadow(0 5px 0 color-mix(in srgb, var(--pc) 35%, transparent)); animation: shout-in .7s .15s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes shout-in { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.ru-sub { font: 600 1.15em var(--display); color: var(--muted); margin-top: -.6vh; }
+.ru-rows { width: 100%; display: grid; gap: .8vh; margin-top: 1vh; }
+.ru-rows div { display: flex; align-items: center; gap: 12px; padding: .9vh 16px; border-radius: 14px; background: var(--ps); font: 700 1.05em var(--display); animation: slidein .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+.ru-rows div:nth-child(1) { animation-delay: .35s; } .ru-rows div:nth-child(2) { animation-delay: .45s; } .ru-rows div:nth-child(3) { animation-delay: .55s; }
+.ru-rows div:nth-child(4) { animation-delay: .65s; } .ru-rows div:nth-child(5) { animation-delay: .75s; } .ru-rows div:nth-child(6) { animation-delay: .85s; }
+@keyframes slidein { from { transform: translateX(-40px); opacity: 0; } }
+.ru-rows i { font-style: normal; font-size: .75em; color: var(--muted); width: 2.4em; text-align: left; }
+.ru-rows .badge { font-size: .8em; }
+.ru-rows .nm { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ru-rows em { font-style: normal; font-size: .8em; width: 2.6em; }
+.ru-rows em.up { color: var(--c-green); } .ru-rows em.down { color: var(--c-red); }
+.ru-rows small { font: 600 .75em var(--body); color: var(--muted); width: 3.4em; text-align: right; }
+.ru-rows b { width: 3em; text-align: right; font-size: 1.15em; }
+.ru-extra { margin-top: .6vh; font: 700 clamp(1.5rem, 3.4vw, 2.6rem)/1 var(--display); color: var(--pc); -webkit-text-stroke: 5px var(--surface); paint-order: stroke fill; animation: shout-in .6s 2.2s cubic-bezier(.2, 1.5, .4, 1) both, nudge 1.2s 2.8s ease-in-out infinite; }
+
+/* ---------- the end: the winner is crowned ---------- */
+.finale { position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: 2vh; overflow: hidden; border-radius: 30px; isolation: isolate; }
+.finale.drum { place-content: center; gap: 5vh; grid-template-rows: auto auto; }
+.drumtxt { font: 700 clamp(2.4rem, 6vw, 4.6rem) var(--display); animation: drumpulse .5s ease-in-out infinite alternate; }
+@keyframes drumpulse { from { transform: scale(.96); } to { transform: scale(1.04); } }
+.drumdice { display: flex; gap: 2vw; justify-content: center; font-size: 2.2em; }
+.drumdice > span { animation: tumble .3s linear infinite; }
+.drumdice > span:nth-child(even) { animation-direction: reverse; }
+.rays { position: absolute; left: 50%; top: 58%; width: 170vmax; aspect-ratio: 1; translate: -50% -50%; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--pc) 22%, transparent) 0 9deg, transparent 9deg 18deg);
+  -webkit-mask: radial-gradient(closest-side, #000 15%, transparent 70%); mask: radial-gradient(closest-side, #000 15%, transparent 70%);
+  animation: spin 30s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+.champ { text-align: center; animation: popin .8s cubic-bezier(.3, 1.6, .5, 1); }
+.champ h2 { font-size: clamp(2.6rem, 6.5vw, 5rem); line-height: 1; color: var(--pc); -webkit-text-stroke: 8px var(--surface); paint-order: stroke fill; filter: drop-shadow(0 6px 0 color-mix(in srgb, var(--pc) 35%, transparent)); }
+.champ p { margin: .8vh 0 0; font: 600 1.15em var(--display); color: var(--muted); }
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: 1.4vw; width: min(100%, 860px); min-height: 0; }
+.step { flex: 1; max-width: 270px; display: grid; justify-items: center; gap: 1vh; animation: rise .9s cubic-bezier(.3, 1.3, .5, 1) both; }
+.step.p2 { animation-delay: .5s; } .step.p3 { animation-delay: .9s; }
+@keyframes rise { from { transform: translateY(60%); opacity: 0; } }
+.step .who { display: grid; justify-items: center; gap: .4vh; text-align: center; max-width: 100%; }
+.step .who .badge { font-size: 1.6em; }
+.step.p1 .who .badge { font-size: 2.6em; }
+.step .who b { font: 700 1.4em/1.05 var(--display); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step.p1 .who b { font-size: 2em; }
+.step .who .pts { font: 700 1.1em var(--display); color: var(--muted); }
+.step .block { width: 100%; border-radius: 18px 18px 6px 6px; background: var(--pc); color: var(--pi); display: grid; place-items: start center; padding-top: 1.4vh; box-shadow: 0 8px 0 color-mix(in srgb, var(--pc) 55%, #000); }
+.step .block i { font: 700 2em/1 var(--display); font-style: normal; }
+.step.p1 .block { height: 20vh; } .step.p1 .block i { font-size: 3em; }
+.step.p2 .block { height: 15vh; } .step.p3 .block { height: 9vh; }
+.crown.drop { width: 9vh; height: 7vh; animation: crowndrop 1.1s .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes crowndrop { 0% { transform: translateY(-60vh) rotate(-30deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+.rest { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; animation: popin .6s 1.3s both; }
+.rest > span { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 6px 16px 6px 6px; font: 700 1em var(--display); }
+.rest i { font-style: normal; color: var(--muted); font-size: .8em; margin-left: 6px; }
+.rest .badge { font-size: .8em; }
+.rest b { color: var(--muted); }
+.foot .btn.big:not(.go) { min-height: 76px; border-radius: 22px; font-size: 1.15em; }
+
 /* ---------- placeholders while the game itself is being built ---------- */
 .stage { min-height: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; text-align: center; }
 .stage h2 { font-size: 3em; }
@@ -180,6 +242,10 @@ function render() {
   if (!s) { $('main').innerHTML = lobbyHtml(null); $('foot').innerHTML = ''; return; }
   if (s.phase === 'lobby') return renderLobby(s);
   if (s.phase === 'rolloff') return renderRolloff(s);
+  if (s.phase === 'over' && s.roll) {
+    if (fin.game !== s.game) { fin.game = s.game; fin.stage = 'show'; } // reloaded at the end: straight to the podium
+    if (fin.stage !== 'wait') return renderFinale(s);
+  }
   if ((s.phase === 'playing' || s.phase === 'over') && s.roll) return renderGame(s);
   renderStarted(s);
 }
@@ -332,10 +398,9 @@ function renderGame(s) {
   h += lab('Bonus', '35 for 63+', '', 'tot brk') + cols.map(p => { const t = T[p.id]; return `<div class="c sum brk ${isCur(p) ? 'cur' : ''}" style="${pv(p)}">${t.bonus ? '<span class="earned">35</span>' : t.upFilled ? '0' : `<small>needs ${63 - t.up}</small>`}</div>`; }).join('');
   for (const c of LOWER) h += lab(c.id === 'wowzer' ? 'Wowzer<span class="wowtag">50</span>' : c.short, '') + cols.map(p => cell(p, c)).join('');
   h += lab('Wowzer bonus', '', '', 'last tot') + cols.map(p => { const key = `${p.id}:wb`; return `<div class="c sum last ${isCur(p) ? 'cur' : ''} ${lastCell === key ? 'pop' : ''} ${landedCell === key ? 'landed' : ''}" style="${pv(p)}" data-cell="${key}">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`; }).join('');
-  $('main').innerHTML = `<div class="table"><div class="board ${over ? 'done' : ''}" style="--n:${cols.length}">${h}</div>${over ? resultsHtml(s) : panelHtml(s)}</div>`;
+  $('main').innerHTML = `<div class="table"><div class="board ${over ? 'done' : ''}" style="--n:${cols.length}">${h}</div>${over ? `<section class="panel" style="${pv(curP(s))}"><div class="who">That’s the game!</div></section>` : panelHtml(s)}</div>`;
   $('foot').innerHTML = '';
   $('foot').hidden = true;
-  if (over) { $('again').onclick = playAgain; $('fresh').onclick = () => confirmNew(); }
   lastCell = null; bounceCrown = null;
 }
 function panelHtml(s) {
@@ -356,16 +421,7 @@ function panelHtml(s) {
     ${next ? `<div class="next">Next up: ${badge(next)} ${esc(next.name)}</div>` : '<div class="next">Last turn of the game!</div>'}
   </section>`;
 }
-function resultsHtml(s) {
-  const rows = standings(s), w = rows[0].p;
-  return `<section class="panel" style="${pv(w)}">
-    <div class="who">${s.winners.length > 1 ? 'It’s a tie!' : `${esc(w.name)} wins!`}</div>
-    <div class="results">${rows.map(r => `<div class="${r.place === 1 ? 'first' : ''}" style="${pv(r.p)}"><i>${ordinal(r.place)}</i><span>${r.place === 1 ? '👑 ' : ''}${esc(r.p.name)}</span>${r.t}</div>`).join('')}</div>
-    <div class="btns"><button class="btn big primary go" id="again">Play again</button><button class="btn" id="fresh">New players</button></div>
-  </section>`;
-}
 function playAgain() { party.commit(s => { if (s.phase !== 'over') return false; startRolloff(s); }); }
-function confirmNew() { if (confirm('Go back to the welcome screen? Everyone will need to join again with a new code.')) newParty(); }
 $('endgame').onclick = () => { if (confirm('End this game and go back to the lobby? The scores will be lost.')) party.commit(s => { if (s.phase !== 'playing') return false; s.phase = 'lobby'; s.rolloff = null; s.order = null; }); };
 
 // What changed in the game: dice rolled, a score, the end.
@@ -378,8 +434,15 @@ function gameChanged(s, prev) {
   const before = totals(byPid(was, L.pid)), after = totals(byPid(s, L.pid));
   const lb = leadersS(was), la = leadersS(s);
   if (la.length === 1 && la[0] === L.pid && !(lb.length === 1 && lb[0] === L.pid)) bounceCrown = L.pid;
+  const roundDone = s.phase === 'playing' && (s.history?.length || 0) > (was.history?.length || 0) ? s.history.length : 0;
+  if (s.phase === 'over') { clearFin(); fin.game = s.game; fin.stage = 'wait'; }
   render();
-  flyScore(L.pid, L.c, L.v, () => turnEffects(s, L, before, after));
+  flyScore(L.pid, L.c, L.v, () => {
+    if (s.phase === 'over') return fin.timers.push(setTimeout(() => startFinale(S()), 500));
+    turnEffects(s, L, before, after);
+    // let the score's own celebration play out, then the round's news
+    if (roundDone) setTimeout(() => { if (S()?.game === s.game && S().phase === 'playing') showRound(S(), roundDone); }, calm ? 600 : 2600);
+  });
 }
 function rollDice3(r, held) {
   sfx.rattle();
@@ -394,10 +457,6 @@ function rollDice3(r, held) {
 }
 function turnEffects(s, L, before, after) {
   const p = byPid(S(), L.pid) || byPid(s, L.pid);
-  if (s.phase === 'over') {
-    const w = s.winners.map(id => byPid(s, id));
-    return celebrate(3, w[0] || p, w.length > 1 ? 'It’s a tie!' : `${w[0].name} wins!`, '', ['🏆', '👑', '🎉']);
-  }
   if (L.c === 'wb') return celebrate(3, p, 'Wowzer again!', '+100 bonus', ['🤯', '🎲', '✨', '💯']);
   cheer(p, byId[L.c], L.v, before, after);
 }
@@ -426,6 +485,126 @@ function flyScore(pid, cid, v, then) {
     { transform: end, opacity: 0 },
   ], { duration: 1800, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
   anim.onfinish = () => { wrap.remove(); glowCell(key); then && then(); };
+}
+
+/* ---------- end-of-round news ---------- */
+// What the round did to the standings, as a headline: who took the lead, pulled ahead, closed in, had a blinder;
+// plus a shout-out for whoever's falling behind. s.history[r - 1] holds everyone's total at the end of round r.
+const pickLine = (lines, key) => lines[[...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 3) % lines.length];
+function roundNews(s, r) {
+  const P = s.players, ids = P.map(p => p.id), nm = id => byPid(s, id).name.toUpperCase();
+  const now = s.history[r - 1], before = r > 1 ? s.history[r - 2] : Object.fromEntries(ids.map(id => [id, 0]));
+  const rank = m => { const o = [...ids].sort((a, b) => m[b] - m[a]), place = {}; o.forEach((id, i) => { place[id] = i && m[id] === m[o[i - 1]] ? place[o[i - 1]] : i + 1; }); return { o, place }; };
+  const A = rank(before), B = rank(now);
+  const tops = m => { const x = Math.max(...ids.map(id => m[id])); return ids.filter(id => m[id] === x); };
+  const L0 = tops(before), L1 = tops(now), top = B.o[0];
+  const gapOf = (m, id) => m[id] - Math.max(...ids.filter(o => o !== id).map(o => m[o]));
+  const gap1 = gapOf(now, top), gap0 = L0.length === 1 && L0[0] === top ? gapOf(before, top) : 0;
+  const gains = ids.map(id => [id, now[id] - before[id]]).sort((a, b) => b[1] - a[1]);
+  const second = B.o[1], key = `${s.game}:${r}`;
+  let head, sub, who = top, mood = 'lead';
+  if (L1.length > 1) {
+    head = pickLine([`${nameList(L1.map(nm)).replace(/ and /g, ' AND ')}: NECK AND NECK!`, `IT’S A DEAD HEAT!`], key); sub = `${nameList(L1.map(id => byPid(s, id).name))} are tied on ${now[top]}`; mood = 'tie';
+  } else if (r === 1) {
+    head = pickLine([`${nm(top)} LEADS THE WAY!`, `${nm(top)} MAKES A FLYING START!`, `${nm(top)} IS OFF TO A FLYER!`], key); sub = `${gap1} points ahead after round one`;
+  } else if (!(L0.length === 1 && L0[0] === top)) {
+    head = pickLine([`${nm(top)} TAKES THE LEAD!`, `${nm(top)} GRABS THE LEAD!`, `NEW LEADER: ${nm(top)}!`], key);
+    sub = L0.length === 1 ? `Past ${byPid(s, L0[0]).name}, ${gap1} points clear` : `${gap1} points clear`;
+  } else if (gap1 - gap0 >= 15) {
+    head = pickLine([`${nm(top)} PULLS AHEAD!`, `${nm(top)} STRETCHES THE LEAD!`], key); sub = `Now ${gap1} points clear`;
+  } else if (gap0 - gap1 >= 15) {
+    who = second; mood = 'up';
+    head = pickLine([`${nm(second)} IS CLOSING IN!`, `WATCH OUT, ${nm(top)}!`], key); sub = `${byPid(s, second).name} is just ${gap1} behind`;
+  } else if (gap1 >= 60) {
+    head = `${nm(top)} IS RUNNING AWAY WITH IT!`; sub = `${gap1} points clear`;
+  } else if (gains[0][1] >= 40 && gains[0][1] > (gains[1]?.[1] ?? 0)) {
+    who = gains[0][0]; mood = 'up';
+    head = pickLine([`${nm(who)} IS ON FIRE!`, `WHAT A ROUND, ${nm(who)}!`], key); sub = `+${gains[0][1]} this round`;
+  } else {
+    mood = 'calm'; head = `${nm(top)} STAYS IN FRONT`; sub = `${gap1} point${gap1 === 1 ? '' : 's'} ahead`;
+  }
+  // someone falling behind gets a shout from the crowd
+  const last = B.o[B.o.length - 1], nextUp = B.o[B.o.length - 2];
+  const behind = P.length === 2 ? now[top] - now[last] >= 30 : now[nextUp] - now[last] >= 15 || now[top] - now[last] >= 50;
+  const extra = last !== who && last !== top && behind && B.place[last] > 1
+    ? pickLine([`COME ON, ${nm(last)}!`, `DON’T GIVE UP, ${nm(last)}!`, `YOU CAN DO IT, ${nm(last)}!`, `KEEP GOING, ${nm(last)}!`], key + last) : '';
+  return { head, sub, who, mood, extra, last, A, B, before, now };
+}
+function showRound(s, r) {
+  if (r >= 13 || !s.history?.[r - 1]) return;
+  const n = roundNews(s, r), w = byPid(s, n.who), left = 13 - r;
+  document.querySelector('.roundup')?.remove();
+  const rows = n.B.o.map(id => {
+    const p = byPid(s, id), move = r > 1 ? n.A.place[id] - n.B.place[id] : 0, gain = n.now[id] - n.before[id];
+    return `<div style="${pv(p)}"><i>${ordinal(n.B.place[id])}</i>${badge(p)}<span class="nm">${esc(p.name)}</span><em class="${move > 0 ? 'up' : move < 0 ? 'down' : ''}">${move > 0 ? '▲' + move : move < 0 ? '▼' + -move : ''}</em><small>+${gain}</small><b>${n.now[id]}</b></div>`;
+  }).join('');
+  const el = document.createElement('div');
+  el.className = 'roundup'; el.style.cssText = pv(w);
+  el.innerHTML = `<div class="ru">
+    <div class="ru-tag">${left === 1 ? 'One round left!' : `End of round ${r} · ${left} to go`}</div>
+    <b class="ru-head">${esc(n.head)}</b>${n.sub ? `<span class="ru-sub">${esc(n.sub)}</span>` : ''}
+    <div class="ru-rows">${rows}</div>
+    ${n.extra ? `<div class="ru-extra" style="${pv(byPid(s, n.last))}">${esc(n.extra)}</div>` : ''}
+  </div>`;
+  document.body.append(el);
+  setTimeout(() => el.classList.add('bye'), 6200);
+  setTimeout(() => el.remove(), 6700);
+  if (n.mood === 'lead') { sfx.fanfare(); setTimeout(() => sfx.cheer(1.8), 250); }
+  else if (n.mood === 'tie') sfx.drumroll();
+  else if (n.mood === 'up') { sfx.chime(); setTimeout(() => sfx.cheer(1.4), 200); }
+  else sfx.chime();
+  if (n.extra) setTimeout(() => sfx.cheer(1.6), 2300);
+  if (!calm && n.mood !== 'calm') FX.flyby([], n.mood === 'tie' ? ['⚖️', '🤝', '😬'] : n.mood === 'lead' ? ['👑', '🚀', '🔥'] : ['🔥', '🚀', '💪']);
+}
+
+/* ---------- the end: the winner is crowned ---------- */
+// stage: 'wait' while the final score lands, 'drum' for "And the winner is…", then 'show'
+const fin = { game: null, stage: null, timers: [], loop: null };
+function clearFin() { fin.timers.forEach(clearTimeout); fin.timers = []; clearInterval(fin.loop); fin.loop = null; }
+function startFinale(s) {
+  clearFin();
+  document.querySelector('.roundup')?.remove();
+  if (calm) { fin.stage = 'show'; render(); return crown(s); }
+  fin.stage = 'drum'; render(); sfx.drumroll();
+  fin.timers.push(setTimeout(() => { fin.stage = 'show'; render(); crown(s); }, 2700));
+}
+function crown(s) {
+  const w = s.winners.map(id => byPid(s, id)), p = w[0];
+  sfx.fanfare(); setTimeout(() => sfx.cheer(3.4, true), 300);
+  if (calm) return;
+  const colors = [...new Set([css(`--c-${p.color}`), css('--gold'), ...s.players.map(q => css(`--c-${q.color}`))])];
+  FX.confetti(colors); FX.fireworks(colors); FX.rain(colors, ['🏆', '👑', '🎉', '🥳', '⭐']);
+  let k = 0;
+  fin.loop = setInterval(() => {
+    if (++k > 6 || S()?.phase !== 'over') return clearInterval(fin.loop);
+    (k % 2 ? FX.fireworks : FX.confetti)(colors);
+    if (k % 3 === 0) sfx.cheer(2);
+  }, 5000);
+}
+function renderFinale(s) {
+  const rows = standings(s), tie = s.winners.length > 1, w = rows[0].p;
+  if (fin.stage === 'drum') {
+    $('main').innerHTML = `<div class="finale drum"><div class="drumtxt">And the winner is…</div><div class="drumdice">${s.players.map(p => `<span style="${pv(p)}">${badge(p)}</span>`).join('')}</div></div>`;
+    $('foot').innerHTML = '';
+    return;
+  }
+  const pod = [rows[1], rows[0], rows[2]].filter(Boolean);
+  const step = r => {
+    const i = rows.indexOf(r);
+    return `<div class="step p${i + 1}" style="${pv(r.p)}">
+      <div class="who">${r.place === 1 ? CROWN('drop') : ''}${badge(r.p)}<b>${esc(r.p.name)}</b><span class="pts">${r.t}</span></div>
+      <div class="block"><i>${r.place === 1 ? '🏆' : ordinal(r.place)}</i></div></div>`;
+  };
+  $('main').innerHTML = `<div class="finale" style="${pv(w)}">
+    <div class="rays" aria-hidden="true"></div>
+    <div class="champ"><h2>${tie ? 'It’s a tie!' : `${esc(w.name)} wins!`}</h2>
+      <p>${tie ? `${esc(nameList(s.winners.map(id => byPid(s, id).name)))} share the crown with ${rows[0].t} points` : `Henry Fivedice champion with ${rows[0].t} points`}</p></div>
+    <div class="podium">${pod.map(step).join('')}</div>
+    ${rows.length > 3 ? `<div class="rest">${rows.slice(3).map(r => `<span style="${pv(r.p)}"><i>${ordinal(r.place)}</i>${badge(r.p)}${esc(r.p.name)} <b>${r.t}</b></span>`).join('')}</div>` : ''}
+  </div>`;
+  $('foot').innerHTML = `<button class="btn big primary go" id="again">Play again</button><button class="btn big" id="fresh">Back to the welcome screen</button>`;
+  $('again').onclick = playAgain;
+  $('fresh').onclick = () => newParty();
 }
 
 /* ---------- celebrations and commiserations (as in Duo) ---------- */
@@ -542,6 +721,7 @@ function onState(s, prev) {
   if (s.phase !== 'rolloff') { ro.timers.forEach(clearTimeout); ro.timers = []; clearTimeout(ro.auto); ro.id = null; }
   if (s.phase === 'rolloff' && s.rolloff) return rolloffChanged(s, prev);
   if (s.phase !== 'playing') stopHype(), hypeKey = '';
+  if (s.phase !== 'over') { clearFin(); fin.game = null; }
   if ((s.phase === 'playing' || s.phase === 'over') && s.roll) return gameChanged(s, prev);
   render();
   nextAnnouncement();
