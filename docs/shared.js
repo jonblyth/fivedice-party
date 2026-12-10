@@ -3,7 +3,7 @@
 /* ---------- where the game service lives ---------- */
 // On this computer or the home network (testing), the service runs next to the page on port 8787.
 const LOCAL = location.hostname === 'localhost' || /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(location.hostname);
-const API = LOCAL ? `http://${location.hostname}:8787` : 'https://fivedice-party.snowy-violet-a550.workers.dev';
+const API = LOCAL ? `http://${location.hostname}:8787` : 'https://fivedice-party.fivedice-party-worker.workers.dev';
 const MAX_PLAYERS = 6;
 
 /* ---------- small helpers ---------- */
