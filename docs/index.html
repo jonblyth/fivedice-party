@@ -150,7 +150,7 @@ body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px
 .ru-rows em.up { color: var(--c-green); } .ru-rows em.down { color: var(--c-red); }
 .ru-rows small { font: 600 .75em var(--body); color: var(--muted); width: 3.4em; text-align: right; }
 .ru-rows b { width: 3em; text-align: right; font-size: 1.15em; }
-.ru-extra { margin-top: .6vh; font: 700 clamp(1.5rem, 3.4vw, 2.6rem)/1 var(--display); color: var(--pc); -webkit-text-stroke: 5px var(--surface); paint-order: stroke fill; animation: shout-in .6s 2.2s cubic-bezier(.2, 1.5, .4, 1) both, nudge 1.2s 2.8s ease-in-out infinite; }
+.ru-extra { margin-top: .6vh; font: 700 clamp(1.5rem, 3.4vw, 2.6rem)/1 var(--display); color: var(--pc); -webkit-text-stroke: 5px var(--surface); paint-order: stroke fill; animation: shout-in .6s 1.6s cubic-bezier(.2, 1.5, .4, 1) both, nudge 1.2s 2.2s ease-in-out infinite; }
 
 /* ---------- the end: the winner is crowned ---------- */
 .finale { position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: 2vh; overflow: hidden; border-radius: 30px; isolation: isolate; }
@@ -476,7 +476,11 @@ function gameChanged(s, prev) {
   // anything happening on this turn resets the ten-second clock; a new turn ends any takeover
   if (!was || turnKey(s) !== turnKey(was) || s.roll.id !== was.roll.id || s.roll.held.some((h, k) => h !== was.roll.held[k])) quietSince = Date.now();
   if (!was || turnKey(s) !== turnKey(was)) { takeKey = null; hostSel = null; }
-  if (was && s.roll.id !== was.roll.id && s.roll.n > was.roll.n) rollDice3(s.roll, was.roll.held);
+  if (was && s.roll.id !== was.roll.id && s.roll.n > was.roll.n) {
+    const ru = document.querySelector('.roundup:not(.bye)');
+    if (ru) { ru.classList.add('bye'); setTimeout(() => ru.remove(), 450); }
+    rollDice3(s.roll, was.roll.held);
+  }
   const L = s.last;
   if (!was || !L || L.id === was.last?.id) return render();
   lastCell = `${L.pid}:${L.c}`;
@@ -490,7 +494,7 @@ function gameChanged(s, prev) {
     if (s.phase === 'over') return fin.timers.push(setTimeout(() => startFinale(S()), 500));
     turnEffects(s, L, before, after);
     // let the score's own celebration play out, then the round's news
-    if (roundDone) setTimeout(() => { if (S()?.game === s.game && S().phase === 'playing') showRound(S(), roundDone); }, calm ? 600 : 2600);
+    if (roundDone) setTimeout(() => { if (S()?.game === s.game && S().phase === 'playing') showRound(S(), roundDone); }, calm ? 400 : 1600);
   });
 }
 function rollDice3(r, held) {
@@ -596,13 +600,13 @@ function showRound(s, r) {
     ${n.extra ? `<div class="ru-extra" style="${pv(byPid(s, n.last))}">${esc(n.extra)}</div>` : ''}
   </div>`;
   document.body.append(el);
-  setTimeout(() => el.classList.add('bye'), 6200);
-  setTimeout(() => el.remove(), 6700);
+  setTimeout(() => el.classList.add('bye'), 5200);
+  setTimeout(() => el.remove(), 5700);
   if (n.mood === 'lead') { sfx.fanfare(); setTimeout(() => sfx.cheer(1.8), 250); }
   else if (n.mood === 'tie') sfx.drumroll();
   else if (n.mood === 'up') { sfx.chime(); setTimeout(() => sfx.cheer(1.4), 200); }
   else sfx.chime();
-  if (n.extra) setTimeout(() => sfx.cheer(1.6), 2300);
+  if (n.extra) setTimeout(() => sfx.cheer(1.6), 1700);
   if (!calm && n.mood !== 'calm') FX.flyby([], n.mood === 'tie' ? ['⚖️', '🤝', '😬'] : n.mood === 'lead' ? ['👑', '🚀', '🔥'] : ['🔥', '🚀', '💪']);
 }
 
