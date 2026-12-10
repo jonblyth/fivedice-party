@@ -138,6 +138,21 @@ function addRolls(s, rolls) {
   s.order = [...s.players.slice(i), ...s.players.slice(0, i)].map(p => p.id);
 }
 
+/* ---------- emotes, sent from a phone to the big screen (as in Duo) ---------- */
+const REACTS = {
+  angry: { e: '😠', name: 'Angry', cap: 'FEWMIN' },
+  yawn:  { e: '🥱', name: 'Yawn', cap: 'BORE ME BABY ONE MORE TIME' },
+  laugh: { e: '😂', name: 'Laugh', cap: '' },
+  cry:   { e: '😢', name: 'Cry', cap: '' },
+  rand:  {},
+};
+const FIFTHS = [['🦄','UNICORN'],['🌮','TACO'],['🛸','FLYING SAUCER'],['🐙','OCTOPUS'],['🍆','AUBERGINE'],['🦖','T-REX'],['🐸','FROG'],['💩','PILE OF POO'],['🦩','FLAMINGO'],['🥑','AVOCADO'],['🐧','PENGUIN'],['🦔','HEDGEHOG'],['🧀','CHEESE'],['🐌','SNAIL'],['🦆','DUCK'],['🍑','PEACH'],['🌈','RAINBOW'],['🦥','SLOTH'],['👻','GHOST'],['🤡','CLOWN'],['🍍','PINEAPPLE'],['🦀','CRAB'],['🥨','PRETZEL'],['🐝','HONEYBEE'],['🍩','DOUGHNUT'],['🦦','OTTER'],['🪩','MIRROR BALL'],['🐳','SPOUTING WHALE'],['🥦','BROCCOLI'],['🦘','KANGAROO']];
+// The fifth emote changes every turn (the same one for the whole turn), and differs from phone to phone.
+function fifthEmoji(s, pid) {
+  const key = `${pid}:${s.game}:${s.turn}:${s.last?.id || 0}`;
+  return FIFTHS[[...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % FIFTHS.length];
+}
+
 /* ---------- keep the screen on, and reconnect when the app comes back ---------- */
 let wakeLock = null;
 async function wake() { try { if (!wakeLock && navigator.wakeLock && !document.hidden) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {} }

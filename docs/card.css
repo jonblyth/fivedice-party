@@ -1,0 +1,70 @@
+/* Scorecard and dice styles, from Henry Fivedice Duo. Used by the phone (your own card) and the iPad (everyone's). */
+/* ---------- scorecard ---------- */
+.board {
+  min-height: 0; display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  grid-template-columns: minmax(104px, 1.3fr) repeat(var(--n, 2), minmax(0, 1fr));
+  /* rows never shrink below 28px; on a very short screen the card scrolls instead of the boxes overlapping */
+  grid-template-rows: max-content repeat(16, minmax(28px, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+.board > * { border-bottom: 1px solid var(--line); min-height: 0; min-width: 0; }
+.board > .last { border-bottom: 0; }
+.board > .brk { border-bottom: 3px solid var(--line); }
+.board > .head, .board > .lab.head { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.lab { display: flex; align-items: center; gap: 7px; padding: 0 9px; font-weight: 600; font-size: .88rem; line-height: 1.1; }
+.lab svg { width: 19px; height: 19px; flex: none; }
+.lab i { display: none; font-style: normal; font-size: .7rem; font-weight: 500; color: var(--muted); }
+.lab.tot { background: var(--bg); font-weight: 500; color: var(--muted); }
+.wowtag { display: inline-block; background: var(--gold); color: #3A2A00; font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 99px; margin-left: 3px; }
+.head { padding: 6px 4px; }
+.pn { width: 100%; height: 100%; border-radius: 12px; background: var(--pc); color: var(--pi); padding: 5px 6px; display: grid; justify-items: center; gap: 1px; opacity: .55; transition: opacity .2s, transform .2s; }
+.pn.cur { opacity: 1; transform: scale(1.03); box-shadow: 0 4px 14px color-mix(in srgb, var(--pc) 45%, transparent); }
+.done .pn, .pn.waiting { opacity: 1; }
+.pn.waiting { background: var(--ps); color: var(--muted); }
+.pn .nm { font: 600 .92rem/1.1 var(--display); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn .tl { display: flex; align-items: center; gap: 4px; font: 700 1.35rem/1 var(--display); }
+.pn small { font: 600 .6rem var(--body); letter-spacing: .05em; text-transform: uppercase; opacity: .9; }
+.pips { display: flex; gap: 3px; }
+.pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
+.pips i.on { background: currentColor; }
+.c { border: 0; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--ps) 45%, var(--surface)); display: grid; place-items: center; font: 600 clamp(.9rem, 2.3vh, 1.4rem)/1 var(--display); padding: 0; position: relative; overflow: hidden; border-radius: 0; }
+.c.cur { background: var(--ps); }
+.c.zero { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+.c.pick { color: color-mix(in srgb, var(--pc) 70%, var(--muted)); font-weight: 500; }
+.c.pick.nil { opacity: .55; }
+.c.pick::after { content: ""; position: absolute; inset: 4px; border: 2px dashed color-mix(in srgb, var(--pc) 45%, transparent); border-radius: 9px; }
+.c.sel { background: var(--pc); color: var(--pi); font-weight: 700; text-decoration: none; opacity: 1; }
+.c.sel::after { border: 0; }
+.c.sum { font-size: clamp(.9rem, 2.1vh, 1.2rem); gap: 1px; align-content: center; }
+.c.sum small { font: 600 .62rem var(--body); color: var(--muted); }
+.c.sum small.ahead, .earned { color: var(--c-green); }
+.c.pop { animation: pop .5s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes pop { 0% { transform: scale(.6); } 100% { transform: none; } }
+.c.hot { animation: hot .6s ease-in-out infinite alternate; z-index: 1; }
+@keyframes hot { from { box-shadow: inset 0 0 0 3px var(--pc); } to { box-shadow: inset 0 0 0 3px var(--pc), 0 0 20px 5px var(--pc); } }
+.crown { width: 20px; height: 15px; display: block; filter: drop-shadow(0 1px 0 var(--gold-edge)); }
+.crown.bounce { animation: crown 1s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes crown { 0% { transform: translateY(-30px) scale(1.8) rotate(-25deg); opacity: 0; } 60% { transform: translateY(0) scale(1.3) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+@media (min-height: 860px) and (min-width: 400px) { .lab i { display: block; } .lab > span { display: grid; gap: 1px; } }
+
+
+/* ---------- dice tray ---------- */
+.tray { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 10px; display: grid; gap: 9px; }
+.tray .msg { text-align: center; font-weight: 600; font-size: .9rem; min-height: 1.2em; }
+.tray .msg small { color: var(--muted); font-weight: 500; }
+.dice { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.d { border: 0; background: none; padding: 0 0 16px; position: relative; aspect-ratio: 1 / 1.25; max-height: 82px; justify-self: center; width: 100%; max-width: 66px; }
+.d svg { width: 100%; display: block; filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--fg) 18%, transparent)); transition: transform .15s; }
+.d.held svg { transform: translateY(-5px); filter: drop-shadow(0 0 0 var(--pc)) drop-shadow(0 4px 8px color-mix(in srgb, var(--pc) 55%, transparent)); }
+.d.held::after { content: "HELD"; position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: 700 .6rem var(--body); letter-spacing: .1em; color: var(--pc); }
+.d.idle svg { opacity: .35; }
+.d.spin svg { animation: tumble .18s linear infinite; }
+@keyframes tumble { 0%, 100% { transform: none; } 25% { transform: rotate(18deg) translateY(-6px); } 75% { transform: rotate(-18deg) translateY(-3px); } }
+.d[aria-disabled] { cursor: default; }
+
+.bignum { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 32; }
+.bignum span { display: block; font: 700 min(46vw, 36vh)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--pc); -webkit-text-stroke: 10px var(--surface); paint-order: stroke fill; filter: drop-shadow(0 8px 0 color-mix(in srgb, var(--pc) 35%, transparent)); will-change: transform; }
+.c.landed { z-index: 1; overflow: visible; animation: landed .45s ease-in-out 6 alternate; }
+@keyframes landed { from { box-shadow: inset 0 0 0 3px var(--pc); transform: scale(1); } to { box-shadow: inset 0 0 0 3px var(--pc), 0 0 22px 6px var(--pc); transform: scale(1.07); } }
+.c.blank { color: var(--muted); }

@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Join · Henry Fivedice Party</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fivedice Party">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../card.css">
 <style>
 /* The phone: one player's own screen. */
 .phone { min-height: 100vh; min-height: 100dvh; width: min(100%, 480px); margin: 0 auto; display: grid; align-content: start; gap: 18px;
@@ -48,6 +50,42 @@ button.bigdie:active svg { transform: scale(.94); }
 .bigdie.out { opacity: .4; }
 .rollbtn { --pc: inherit; width: min(100%, 320px); }
 .center { text-align: center; }
+/* ---------- the game: your scorecard, and your dice when it's your turn ---------- */
+.phone.game { height: 100vh; height: 100dvh; min-height: 0; width: min(100%, 600px); align-content: stretch; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+body:has(.phone.game) { overflow: hidden; height: 100%; }
+.gtop { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.gtop .badge { font-size: 1.05rem; }
+.gname { font: 700 1.25rem var(--display); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtot { font: 700 1.7rem/1 var(--display); color: var(--pc); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 4px; }
+.gtot .crown { width: 22px; height: 17px; }
+.ground { font-size: .74rem; font-weight: 600; color: var(--muted); text-align: right; line-height: 1.15; }
+.board { --n: 1; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.board .lab { font-size: .92rem; }
+.c { border-left: 1px solid var(--line); }
+.tray.mine { border-color: var(--pc); box-shadow: 0 0 0 2px var(--pc), 0 6px 22px color-mix(in srgb, var(--pc) 35%, transparent); }
+.tray .msg b { font-family: var(--display); font-size: 1.05rem; }
+.tray .row { display: flex; gap: 8px; }
+.tray .row > * { flex: 1; }
+.tray .btn { min-height: 52px; }
+.tray .btn.big { font-size: 1.15rem; min-height: 56px; }
+.turnline { display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 1.1rem var(--display); }
+.turnline .badge { font-size: .85rem; }
+.upnext { text-align: center; font-size: .85rem; color: var(--muted); font-weight: 600; margin-top: -4px; }
+.upnext.soon { color: var(--pc); }
+.over { text-align: center; display: grid; gap: 6px; }
+.over b { font: 700 1.5rem var(--display); }
+@media (max-height: 760px) {
+  .board { grid-template-rows: max-content repeat(16, minmax(25px, 1fr)); }
+  .board .lab { font-size: .8rem; gap: 5px; padding: 0 6px; }
+  .lab svg { width: 16px; height: 16px; }
+  .tray { padding: 7px 8px; gap: 6px; border-radius: 16px; }
+  .d { max-width: 52px; padding-bottom: 12px; }
+  .tray .btn.big { min-height: 46px; font-size: 1.02rem; }
+  .rx { min-height: 44px; font-size: 1.6rem; }
+  .gtop { min-height: 36px; }
+}
+
 .big { font: 700 1.6rem/1.15 var(--display); margin: 0; }
 .dots::after { content: ""; animation: dots 1.4s steps(4) infinite; }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
@@ -57,6 +95,7 @@ button.bigdie:active svg { transform: scale(.94); }
 <div class="phone" id="app"></div>
 
 <script src="../shared.js"></script>
+<script src="../rules.js"></script>
 <script>
 const ME_KEY = 'fivedice-party-me', NAME_KEY = 'fivedice-party-name';
 const app = document.getElementById('app');
@@ -70,11 +109,13 @@ const mine = s => s && me ? s.players.find(p => p.id === me.id) : null;
 
 function render() {
   const s = party?.state, p = mine(s);
+  app.className = 'phone'; app.style.cssText = '';
   if (!me) return renderJoin();
   if (!s) { app.innerHTML = hello('Getting back into the party<span class="dots"></span>'); return; }
   if (!p) return renderJoin();
   if (s.phase === 'lobby') return renderLobby(s, p);
   if (s.phase === 'rolloff' && s.rolloff) return renderRolloff(s, p);
+  if ((s.phase === 'playing' || s.phase === 'over') && s.roll) return renderGame(s, p);
   renderStarted(s, p);
 }
 
@@ -163,6 +204,132 @@ function renderStarted(s, p) {
     <p class="center muted">Your scorecard and dice will appear here once the game itself is built.</p>`;
 }
 
+
+/* ---------- the game ---------- */
+let selected = null, spinning2 = null, reactUntil = 0, prevHeld = [false, false, false, false, false];
+const isMine = (s, p) => s.phase === 'playing' && curId(s) === p.id;
+// how many turns until this player's next one (0 = it's theirs now)
+function turnsAway(s, p) {
+  const n = s.order.length; let k = 1, i = s.turn;
+  for (let step = 0; step < n; step++) {
+    i = (i + 1) % n;
+    const q = byPid(s, s.order[i]);
+    if (q.id === p.id) return k;
+    if (used(q) < 13) k++;
+  }
+  return k;
+}
+function renderGame(s, p) {
+  app.className = 'phone game';
+  app.style.cssText = pv(p);
+  const T = totals(p), mine = isMine(s, p), r = s.roll, pick = mine && r.n > 0;
+  const lead = s.phase === 'playing' && leadersS(s).includes(p.id) && s.players.length > 1;
+  const cell = c => {
+    const v = p.scores[c.id], at = `data-cell="${c.id}"`, land = landed === c.id ? 'landed' : '';
+    if (v != null) return `<div class="c ${v === 0 ? 'zero' : ''} ${land}" ${at}>${v}</div>`;
+    if (!pick) return `<div class="c ${s.phase === 'over' ? 'blank' : ''}" ${at}>${s.phase === 'over' ? '–' : ''}</div>`;
+    const x = scoreFor(c, r.dice, p);
+    return `<button class="c cur pick ${x ? '' : 'nil'} ${selected === c.id ? 'sel' : ''}" data-c="${c.id}" ${at} aria-label="${c.label}: ${x}">${x}</button>`;
+  };
+  const lab = (title, hint, icon = '', extra = '') => `<div class="lab ${extra}">${icon}<span>${title}${hint ? `<i>${hint}</i>` : ''}</span></div>`;
+  let b = `<div class="lab head">Your scorecard</div><div class="head"></div>`;
+  for (const c of UPPER) b += lab(c.label, '', die(c.face)) + cell(c);
+  const d = T.up - T.par;
+  b += lab('Upper total', 'Par is 3 of each', '', 'tot') + `<div class="c sum">${T.up}${T.par ? `<small class="${d >= 0 ? 'ahead' : ''}">${d >= 0 ? '+' : '−'}${Math.abs(d)} par</small>` : ''}</div>`;
+  b += lab('Bonus', '35 for 63+', '', 'tot brk') + `<div class="c sum brk">${T.bonus ? '<span class="earned">35</span>' : T.upFilled ? '0' : `<small>needs ${63 - T.up}</small>`}</div>`;
+  for (const c of LOWER) b += lab(c.id === 'wowzer' ? 'Wowzer<span class="wowtag">50</span>' : c.short, c.hint) + cell(c);
+  b += lab('Wowzer bonus', 'Another Wowzer: 100', '', 'last tot') + (pick && canBonus(p, r.dice)
+    ? `<button class="c cur pick last ${selected === 'wb' ? 'sel' : ''}" data-c="wb" data-cell="wb" aria-label="Wowzer bonus: 100">100</button>`
+    : `<div class="c sum last ${landed === 'wb' ? 'landed' : ''}" data-cell="wb">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`);
+
+  app.innerHTML = `<header class="gtop">${badge(p)}<span class="gname">${esc(p.name)}</span><span class="gtot">${lead ? CROWN('') : ''}${T.grand}</span>
+      <span class="ground">${s.phase === 'over' ? 'Game<br>over' : `Turn ${roundOf(s)}<br>of 13`}</span></header>
+    <div class="board" id="board">${b}</div>
+    <section class="tray ${mine ? 'mine' : ''}" id="tray">${trayHtml(s, p)}</section>`;
+  if (pick && canBonus(p, r.dice) && wbShown !== r.id) { wbShown = r.id; document.querySelector('[data-c="wb"]')?.scrollIntoView({ block: 'nearest' }); }
+  landed = null;
+}
+let landed = null, wbShown = null;
+function trayHtml(s, p) {
+  if (s.phase === 'over') {
+    const row = standings(s).find(x => x.p.id === p.id);
+    return `<div class="over"><b>${row.place === 1 ? (s.winners.length > 1 ? 'You tied for first! 🎉' : 'You won! 🏆') : `You came ${ordinal(row.place)}`}</b><span class="muted">with ${row.t} points. Look at the big screen!</span></div>`;
+  }
+  const r = s.roll, mine = isMine(s, p), cur = curP(s);
+  const canHold = mine && r.n > 0 && r.n < 3 && !spinning2;
+  const dice = `<div class="dice">${r.dice.map((v, k) => `<button class="d ${r.held[k] && r.n > 0 ? 'held' : ''} ${r.n === 0 ? 'idle' : ''} ${spinning2 && spinning2[k] ? 'spin' : ''}" data-d="${k}" ${canHold ? '' : 'aria-disabled="true"'} aria-label="Die showing ${v}${r.held[k] ? ', held' : ''}">${bigDie(spinning2 && spinning2[k] ? d6() : v, r.held[k] && r.n > 0)}</button>`).join('')}</div>`;
+  if (!mine) {
+    const away = turnsAway(s, p);
+    const cool = Date.now() < reactUntil, f = fifthEmoji(s, p.id);
+    const opts = [...['angry', 'yawn', 'laugh', 'cry'].map(k => [k, REACTS[k].e, REACTS[k].name]), ['rand', f[0], f[1].toLowerCase()]];
+    return `<div class="turnline" style="${pv(cur)}">${badge(cur)}${esc(cur.name)}’s turn${r.n ? ` · roll ${r.n} of 3` : ''}</div>
+      <div class="upnext ${away === 1 ? 'soon' : ''}">${away === 1 ? 'You’re next!' : `You’re up in ${away} turns`} · Send an emote to the big screen:</div>
+      <div class="reacts" role="group" aria-label="Send an emote to the big screen">${opts.map(([k, e, l]) => `<button class="rx" data-react="${k}" ${cool ? 'disabled' : ''} aria-label="Send ${esc(l)}">${e}</button>`).join('')}</div>`;
+  }
+  const msg = r.n === 0 ? `<b>Your turn!</b> <small>Roll the dice</small>` : r.n < 3 ? `Roll ${r.n} of 3 <small>· tap dice to hold, or pick a box</small>` : `Last roll <small>· pick a box to score</small>`;
+  let buttons;
+  if (selected && r.n > 0) {
+    const v = points(selected, r.dice, p);
+    buttons = `${r.n < 3 ? `<button class="btn big" id="roll">Roll again</button>` : ''}<button class="btn primary big" id="score">${v ? `Score ${v}` : 'Scratch'} · ${byId[selected].short || byId[selected].label}</button>`;
+  } else buttons = `<button class="btn primary big" id="roll" ${r.n >= 3 || spinning2 ? 'disabled' : ''}>${r.n === 0 ? 'Roll' : r.n < 3 ? `Roll again (${3 - r.n} left)` : 'Pick a box'}</button>`;
+  return `<div class="msg">${msg}</div>${dice}<div class="row">${buttons}</div>`;
+}
+
+// Taps on the scorecard and the tray (the elements are redrawn often, so listen once on the page).
+app.addEventListener('click', e => {
+  const s = party?.state, p = mine(s);
+  if (!s || !p || !(s.phase === 'playing' && s.roll)) return;
+  const x = e.target.closest('[data-react]'); if (x) return sendReact(x.dataset.react);
+  if (!isMine(s, p)) return;
+  if (e.target.closest('#roll')) return rollMine2();
+  if (e.target.closest('#score')) return scoreMine();
+  const c = e.target.closest('[data-c]');
+  if (c) { if (selected === c.dataset.c) return scoreMine(); selected = c.dataset.c; return render(); }
+  const d = e.target.closest('[data-d]');
+  if (d && !d.hasAttribute('aria-disabled')) { const k = +d.dataset.d, rid = s.roll.id; party.commit(st => holdDie(st, p.id, rid, k, !st.roll.held[k])); }
+});
+function rollMine2() {
+  const s = party.state, p = mine(s);
+  if (!isMine(s, p) || s.roll.n >= 3 || spinning2) return;
+  selected = null;
+  const rid = s.roll.id, fresh = Array.from({ length: 5 }, d6);
+  party.commit(st => rollDice(st, p.id, rid, fresh));
+}
+function scoreMine() {
+  const s = party.state, p = mine(s), cid = selected;
+  if (!isMine(s, p) || !cid) return;
+  selected = null;
+  const rid = s.roll.id;
+  landed = cid;
+  party.commit(st => scoreBox(st, p.id, rid, cid));
+}
+// the dice tumble for a moment whenever they're rolled (yours, or someone else's on your screen)
+function animateRoll(r, held) {
+  if (calm) return;
+  spinning2 = r.dice.map((_, k) => !(r.n > 1 && held[k]));
+  let t = 0;
+  const iv = setInterval(() => {
+    document.querySelectorAll('.d.spin').forEach(el => { el.innerHTML = bigDie(d6(), false); });
+    if (++t >= 6) { clearInterval(iv); spinning2 = null; render(); }
+  }, 85);
+}
+function sendReact(kind) {
+  const s = party?.state, p = mine(s);
+  if (!s || !p || isMine(s, p) || Date.now() < reactUntil || !REACTS[kind]) return;
+  const [e, cap] = kind === 'rand' ? fifthEmoji(s, p.id) : [REACTS[kind].e, ''];
+  reactUntil = Date.now() + 2500; render();
+  setTimeout(render, 2550);
+  api(`/api/parties/${me.code}/react`, { token: me.token, r: { kind, e, cap } })
+    .then(() => toast(`Sent ${e} to the big screen`)).catch(err => toast(err.message));
+}
+function yourTurn(p) {
+  navigator.vibrate?.([60, 60, 60]);
+  const el = document.createElement('div');
+  el.className = 'shout'; el.style.cssText = pv(p);
+  el.innerHTML = '<b>Your turn!</b>';
+  document.body.append(el); setTimeout(() => el.remove(), 2300);
+}
+
 /* ---------- joining and leaving ---------- */
 async function join() {
   const name = form.name.replace(/\s+/g, ' ').trim();
@@ -201,6 +368,12 @@ function onState(s, prev) {
     if (s.phase === 'lobby') return forget(mine(prev) ? 'You were taken out of the party. You can join again.' : '');
     return forget('That game started without you.');
   }
+  const p = mine(s);
+  if (s.phase !== 'playing') selected = null;
+  if (prev && s.roll && prev.roll && s.phase === 'playing') {
+    if (s.roll.id !== prev.roll.id && s.roll.n > prev.roll.n) animateRoll(s.roll, prev.roll.held);
+    if (curId(s) !== curId(prev) || s.game !== prev.game) { selected = null; if (curId(s) === p.id) setTimeout(() => yourTurn(p), 300); }
+  } else if (s.phase === 'playing' && (!prev || prev.phase !== 'playing') && curId(s) === p.id) setTimeout(() => yourTurn(p), 600);
   render();
 }
 

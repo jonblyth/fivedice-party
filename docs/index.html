@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="card.css">
 <style>
 /* The big screen: an iPad on the table, usually landscape. Everything is sized to read from across the room. */
 body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px); }
@@ -79,6 +80,47 @@ body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px
 .order > span i { font-style: normal; color: var(--muted); font-size: .8em; }
 .order .badge { font-size: .85em; }
 
+/* ---------- the game: everyone's scores, and the dice of whoever's turn it is ---------- */
+.table { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 40%); gap: 1.6vw; }
+.table .board { --n: 2; grid-template-columns: minmax(130px, 1.15fr) repeat(var(--n), minmax(0, 1fr)); grid-template-rows: max-content repeat(16, minmax(0, 1fr)); border-radius: 22px; overflow: hidden; }
+.table .lab { font-size: max(.82rem, 1.75vh); }
+.table .lab svg { width: 2.3vh; height: 2.3vh; min-width: 17px; min-height: 17px; }
+.table .c { font-size: clamp(.95rem, 2.6vh, 1.6rem); }
+.table .c.sum { font-size: clamp(.9rem, 2.3vh, 1.35rem); }
+.table .c.sum small { font-size: max(.6rem, 1.3vh); }
+.table .pn { padding: .8vh 4px; }
+.table .pn .nm { font-size: clamp(.9rem, 2.2vh, 1.3rem); }
+.table .pn .tl { font-size: clamp(1.3rem, 3.6vh, 2.2rem); }
+.table .pn small { font-size: max(.6rem, 1.25vh); }
+.table .crown { width: 3vh; height: 2.3vh; min-width: 20px; min-height: 15px; }
+
+.panel { min-height: 0; border-radius: 26px; background: var(--ps); border: 3px solid var(--pc); display: grid; align-content: center; justify-items: center; gap: 2.2vh; padding: 3vh 1.6vw; text-align: center; transition: background .3s, border-color .3s; }
+.panel .who { display: flex; align-items: center; gap: .5em; font: 700 2.1em/1.05 var(--display); max-width: 100%; }
+.panel .who .badge { font-size: .8em; }
+.panel .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel .what { font: 600 1.05em var(--display); color: var(--muted); margin: -1vh 0 0; }
+.panel .dice { width: 100%; gap: 1vw; }
+.panel .d { max-width: none; max-height: none; aspect-ratio: auto; padding-bottom: 2.4vh; }
+.panel .d.held::after { font-size: max(.6rem, 1.4vh); }
+.steps { display: flex; gap: 8px; }
+.steps i { width: 2.2vh; height: 2.2vh; min-width: 14px; min-height: 14px; border-radius: 50%; border: 3px solid var(--pc); }
+.steps i.on { background: var(--pc); }
+.panel .next { font: 600 .85em var(--body); color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.panel .next .badge { font-size: .75em; }
+.panel .round { font: 700 .8em var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.results { width: 100%; display: grid; gap: 1.2vh; }
+.results div { display: flex; align-items: center; gap: 12px; padding: 1.2vh 16px; border-radius: 16px; background: var(--surface); font: 700 1.05em var(--display); }
+.results div.first { background: var(--pc); color: var(--pi); font-size: 1.3em; }
+.results div span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results i { font-style: normal; font-size: .75em; opacity: .75; width: 2.4em; text-align: left; }
+.panel .btns { display: grid; gap: 1.2vh; width: 100%; }
+.panel .btns .go { animation: none; }
+@media (orientation: portrait) {
+  .table { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .panel { grid-template-columns: auto 1fr; justify-items: start; text-align: left; gap: 1vh 3vw; padding: 2vh 3vw; }
+  .panel .dice { grid-column: 1 / -1; }
+}
+
 /* ---------- placeholders while the game itself is being built ---------- */
 .stage { min-height: 0; display: grid; place-content: center; justify-items: center; gap: 3vh; text-align: center; }
 .stage h2 { font-size: 3em; }
@@ -100,6 +142,7 @@ body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px
     <span class="conn" id="conn"></span>
     <button class="pill" id="sound" hidden></button>
     <button class="pill" id="newparty" hidden>New party</button>
+    <button class="pill" id="endgame" hidden>End game</button>
   </header>
   <main id="main" style="min-height:0;display:grid"></main>
   <footer class="foot" id="foot"></footer>
@@ -108,6 +151,7 @@ body { height: 100%; overflow: hidden; font-size: clamp(16px, 1.5vw + .4vh, 22px
 
 <script src="vendor/qrcode.js"></script>
 <script src="shared.js"></script>
+<script src="rules.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
 <script>
@@ -131,9 +175,12 @@ function qrSvg(text) {
 function render() {
   const s = S();
   $('newparty').hidden = !s || s.phase !== 'lobby';
+  $('endgame').hidden = !s || s.phase !== 'playing';
+  $('foot').hidden = false;
   if (!s) { $('main').innerHTML = lobbyHtml(null); $('foot').innerHTML = ''; return; }
   if (s.phase === 'lobby') return renderLobby(s);
   if (s.phase === 'rolloff') return renderRolloff(s);
+  if ((s.phase === 'playing' || s.phase === 'over') && s.roll) return renderGame(s);
   renderStarted(s);
 }
 
@@ -217,7 +264,7 @@ function rolloffChanged(s, prev) {
   }
 }
 function beginPlay() {
-  party.commit(s => { if (s.phase !== 'rolloff' || !s.rolloff?.first) return false; s.phase = 'playing'; });
+  party.commit(s => { if (s.phase !== 'rolloff' || !s.rolloff?.first) return false; startGame(s); });
 }
 function lobbyHtml(s) {
   const code = s ? party.code : '····';
@@ -249,7 +296,7 @@ function renderLobby(s) {
   $('foot').innerHTML = n >= 2
     ? `<button class="btn big primary go" id="go">Start The Game!</button>`
     : `<p class="hint">${n ? 'One more player to go!' : 'Up to six players can join. You need at least two to start.'}</p>`;
-  if ($('go')) $('go').onclick = startGame;
+  if ($('go')) $('go').onclick = startTheGame;
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => removePlayer(b.dataset.rm));
 }
 function renderStarted(s) {
@@ -262,6 +309,228 @@ function renderStarted(s) {
   $('back').onclick = () => party.commit(s => { s.phase = 'lobby'; s.rolloff = null; s.order = null; });
 }
 
+/* ---------- the game ---------- */
+let lastCell = null, landedCell = null, landTimer = null, bounceCrown = null, diceSpin = null;
+function renderGame(s) {
+  const P = s.players, over = s.phase === 'over', T = Object.fromEntries(P.map(p => [p.id, totals(p)]));
+  const lead = leadersS(s), cid = over ? null : curId(s);
+  const cols = s.order.map(id => byPid(s, id));
+  const isCur = p => p.id === cid;
+  const hype = hypeCheck(s);
+  syncHype(s, hype);
+  const cell = (p, c) => {
+    const v = p.scores[c.id], key = `${p.id}:${c.id}`;
+    const cls = [isCur(p) ? 'cur' : '', lastCell === key ? 'pop' : '', landedCell === key ? 'landed' : ''].join(' ');
+    if (v != null) return `<div class="c ${cls} ${v === 0 ? 'zero' : ''}" style="${pv(p)}" data-cell="${key}">${v}</div>`;
+    const hot = hype && hype.pid === p.id && hype.c.id === c.id;
+    return `<div class="c ${cls} ${hot ? 'hot' : ''} ${over ? 'blank' : ''}" style="${pv(p)}" data-cell="${key}">${hot ? '🤞' : over ? '–' : ''}</div>`;
+  };
+  const lab = (title, hint, icon = '', extra = '') => `<div class="lab ${extra}">${icon}<span>${title}${hint ? `<i>${hint}</i>` : ''}</span></div>`;
+  let h = `<div class="lab head"></div>` + cols.map(p => `<div class="head" data-head="${p.id}"><div class="pn ${isCur(p) ? 'cur' : ''}" style="${pv(p)}"><span class="nm">${esc(p.name)}</span><span class="tl">${lead.includes(p.id) ? CROWN(bounceCrown === p.id ? 'bounce' : '') : ''}${T[p.id].grand}</span><small>${isCur(p) ? '★ turn' : used(p) + '/13'}</small></div></div>`).join('');
+  for (const c of UPPER) h += lab(c.label, '', die(c.face)) + cols.map(p => cell(p, c)).join('');
+  h += lab('Upper total', 'Par is 3 of each', '', 'tot') + cols.map(p => { const t = T[p.id], d = t.up - t.par; return `<div class="c sum ${isCur(p) ? 'cur' : ''}" style="${pv(p)}">${t.up}${t.par ? `<small class="${d >= 0 ? 'ahead' : ''}">${d >= 0 ? '+' : '−'}${Math.abs(d)} par</small>` : ''}</div>`; }).join('');
+  h += lab('Bonus', '35 for 63+', '', 'tot brk') + cols.map(p => { const t = T[p.id]; return `<div class="c sum brk ${isCur(p) ? 'cur' : ''}" style="${pv(p)}">${t.bonus ? '<span class="earned">35</span>' : t.upFilled ? '0' : `<small>needs ${63 - t.up}</small>`}</div>`; }).join('');
+  for (const c of LOWER) h += lab(c.id === 'wowzer' ? 'Wowzer<span class="wowtag">50</span>' : c.short, '') + cols.map(p => cell(p, c)).join('');
+  h += lab('Wowzer bonus', '', '', 'last tot') + cols.map(p => { const key = `${p.id}:wb`; return `<div class="c sum last ${isCur(p) ? 'cur' : ''} ${lastCell === key ? 'pop' : ''} ${landedCell === key ? 'landed' : ''}" style="${pv(p)}" data-cell="${key}">${p.wb ? `<span class="earned">${p.wb * 100}</span>` : ''}</div>`; }).join('');
+  $('main').innerHTML = `<div class="table"><div class="board ${over ? 'done' : ''}" style="--n:${cols.length}">${h}</div>${over ? resultsHtml(s) : panelHtml(s)}</div>`;
+  $('foot').innerHTML = '';
+  $('foot').hidden = true;
+  if (over) { $('again').onclick = playAgain; $('fresh').onclick = () => confirmNew(); }
+  lastCell = null; bounceCrown = null;
+}
+function panelHtml(s) {
+  const p = curP(s), r = s.roll, round = roundOf(s);
+  const n = s.order.length; let j = s.turn, next = null;
+  for (let k = 0; k < n; k++) { j = (j + 1) % n; const q = byPid(s, s.order[j]); if (q.id !== p.id && used(q) < 13) { next = q; break; } }
+  const dice = r.dice.map((v, k) => {
+    const spin = diceSpin && diceSpin[k];
+    return `<span class="d ${r.held[k] && r.n > 0 ? 'held' : ''} ${r.n === 0 ? 'idle' : ''} ${spin ? 'spin' : ''}">${bigDie(spin ? d6() : v, r.held[k] && r.n > 0)}</span>`;
+  }).join('');
+  const what = r.n === 0 ? 'Roll the dice on your phone!' : r.n < 3 ? `Roll ${r.n} of 3` : 'Last roll: pick a box';
+  return `<section class="panel" style="${pv(p)}">
+    <div class="round">Turn ${round} of 13</div>
+    <div class="who">${badge(p)}<span>${esc(p.name)}</span></div>
+    <p class="what">${what}</p>
+    <div class="dice">${dice}</div>
+    <div class="steps">${[1, 2, 3].map(k => `<i class="${r.n >= k ? 'on' : ''}"></i>`).join('')}</div>
+    ${next ? `<div class="next">Next up: ${badge(next)} ${esc(next.name)}</div>` : '<div class="next">Last turn of the game!</div>'}
+  </section>`;
+}
+function resultsHtml(s) {
+  const rows = standings(s), w = rows[0].p;
+  return `<section class="panel" style="${pv(w)}">
+    <div class="who">${s.winners.length > 1 ? 'It’s a tie!' : `${esc(w.name)} wins!`}</div>
+    <div class="results">${rows.map(r => `<div class="${r.place === 1 ? 'first' : ''}" style="${pv(r.p)}"><i>${ordinal(r.place)}</i><span>${r.place === 1 ? '👑 ' : ''}${esc(r.p.name)}</span>${r.t}</div>`).join('')}</div>
+    <div class="btns"><button class="btn big primary go" id="again">Play again</button><button class="btn" id="fresh">New players</button></div>
+  </section>`;
+}
+function playAgain() { party.commit(s => { if (s.phase !== 'over') return false; startRolloff(s); }); }
+function confirmNew() { if (confirm('Go back to the welcome screen? Everyone will need to join again with a new code.')) newParty(); }
+$('endgame').onclick = () => { if (confirm('End this game and go back to the lobby? The scores will be lost.')) party.commit(s => { if (s.phase !== 'playing') return false; s.phase = 'lobby'; s.rolloff = null; s.order = null; }); };
+
+// What changed in the game: dice rolled, a score, the end.
+function gameChanged(s, prev) {
+  const was = prev && (prev.phase === 'playing' || prev.phase === 'over') && prev.game === s.game && prev.roll ? prev : null;
+  if (was && s.roll.id !== was.roll.id && s.roll.n > was.roll.n) rollDice3(s.roll, was.roll.held);
+  const L = s.last;
+  if (!was || !L || L.id === was.last?.id) return render();
+  lastCell = `${L.pid}:${L.c}`;
+  const before = totals(byPid(was, L.pid)), after = totals(byPid(s, L.pid));
+  const lb = leadersS(was), la = leadersS(s);
+  if (la.length === 1 && la[0] === L.pid && !(lb.length === 1 && lb[0] === L.pid)) bounceCrown = L.pid;
+  render();
+  flyScore(L.pid, L.c, L.v, () => turnEffects(s, L, before, after));
+}
+function rollDice3(r, held) {
+  sfx.rattle();
+  if (calm) return render();
+  diceSpin = r.dice.map((_, k) => !(r.n > 1 && held[k]));
+  render();
+  let t = 0;
+  const iv = setInterval(() => {
+    document.querySelectorAll('.panel .d.spin').forEach(el => { el.innerHTML = bigDie(d6(), false); });
+    if (++t >= 7) { clearInterval(iv); diceSpin = null; render(); }
+  }, 85);
+}
+function turnEffects(s, L, before, after) {
+  const p = byPid(S(), L.pid) || byPid(s, L.pid);
+  if (s.phase === 'over') {
+    const w = s.winners.map(id => byPid(s, id));
+    return celebrate(3, w[0] || p, w.length > 1 ? 'It’s a tie!' : `${w[0].name} wins!`, '', ['🏆', '👑', '🎉']);
+  }
+  if (L.c === 'wb') return celebrate(3, p, 'Wowzer again!', '+100 bonus', ['🤯', '🎲', '✨', '💯']);
+  cheer(p, byId[L.c], L.v, before, after);
+}
+
+// The number appears huge in the middle of the screen, then shrinks into its box, which glows for a few seconds.
+function glowCell(key) {
+  clearTimeout(landTimer); landedCell = key; render();
+  landTimer = setTimeout(() => { landedCell = null; document.querySelectorAll('.c.landed').forEach(el => el.classList.remove('landed')); }, 2800);
+}
+function flyScore(pid, cid, v, then) {
+  const key = `${pid}:${cid}`, cell = document.querySelector(`[data-cell="${key}"]`), p = byPid(S(), pid);
+  if (!cell || calm || document.hidden) { glowCell(key); then && then(); return; }
+  const wrap = document.createElement('div');
+  wrap.className = 'bignum'; wrap.style.cssText = pv(p);
+  wrap.innerHTML = `<span>${cid === 'wb' ? '+100' : v}</span>`;
+  document.body.append(wrap);
+  const num = wrap.firstChild, a = num.getBoundingClientRect(), b = cell.getBoundingClientRect();
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const k = Math.min(1, (b.height * .75) / a.height), end = `translate(${dx}px, ${dy}px) scale(${k})`;
+  sfx.whoosh();
+  const anim = num.animate([
+    { transform: 'scale(.2) rotate(-10deg)', opacity: 0 },
+    { transform: 'scale(1.08) rotate(2deg)', opacity: 1, offset: .2 },
+    { transform: 'scale(1)', opacity: 1, offset: .5 },
+    { transform: end, opacity: 1, offset: .9 },
+    { transform: end, opacity: 0 },
+  ], { duration: 1800, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' });
+  anim.onfinish = () => { wrap.remove(); glowCell(key); then && then(); };
+}
+
+/* ---------- celebrations and commiserations (as in Duo) ---------- */
+function cheer(p, c, v, before, after) {
+  const bonusNow = !before.bonus && after.bonus;
+  let tier = 0, title = '', sub = '', emoji;
+  if (c.id === 'wowzer' && v === 50) { tier = 3; title = 'WOWZER!'; sub = '+50'; emoji = ['🤩', '🎲', '⭐', '💥']; }
+  else if (c.id === 'wowzer' && v === 0) { return boo(p, 'Nooooo!', 'Wowzer scratched', true); }
+  else if (c.type === 'face' && v >= 4 * c.face) { const k = v / c.face; tier = k === 5 ? 3 : 2; title = `${k === 5 ? 'Five' : 'Four'} ${c.label.toLowerCase()}!`; }
+  else if (c.id === 'four' && v > 0) { tier = 2; title = 'Four of a kind!'; }
+  else if (c.id === 'large' && v) { tier = 2; title = 'Large straight!'; }
+  else if (c.id === 'full' && v) { tier = 1; title = 'Full house!'; }
+  else if (c.id === 'small' && v) { tier = 1; title = 'Small straight!'; }
+  else if ((c.id === 'three' || c.id === 'chance') && v >= 25) { tier = 1; title = 'Big roll!'; }
+  if (bonusNow) { if (tier) sub = '+35 upper bonus!'; else { tier = 2; title = 'Upper bonus!'; sub = '+35'; } }
+  if (tier) return celebrate(tier, p, title, sub ? `${p.name} · ${sub}` : p.name, emoji);
+  const missedBonus = after.upFilled && !before.upFilled && !after.bonus;
+  if (missedBonus) boo(p, 'So close…', `${p.name} missed the upper bonus by ${63 - after.up}`);
+  else if (v === 0) boo(p, pickOne(SAD_WORDS), `${p.name} scratched ${c.label}`);
+  else if ((c.id === 'three' || c.id === 'four') && v < 15) boo(p, pickOne(SAD_WORDS), `Only ${v} for ${c.label}`);
+}
+const SAD_WORDS = ['Oof.', 'Ouch.', 'Meh.', 'Womp womp.', 'Oh dear.', 'Bad luck.'];
+let lastBoo = '';
+const SAD = {
+  cloud(pid) {
+    const head = document.querySelector(`[data-head="${pid}"]`);
+    const r = head ? head.getBoundingClientRect() : { left: W / 2 - 50, width: 100, top: 80 };
+    const x = r.left + r.width / 2, y = r.top + 20;
+    const el = document.createElement('div');
+    el.className = 'cloud'; el.textContent = '🌧️'; el.style.left = x + 'px'; el.style.top = y + 'px';
+    document.body.append(el); el.addEventListener('animationend', () => el.remove());
+    const col = css('--c-blue'), t0 = performance.now();
+    setTimeout(() => { const iv = setInterval(() => { if (performance.now() - t0 > 2700) return clearInterval(iv); for (let i = 0; i < 3; i++) add({ t: 'drop', x: x + rnd(-30, 30), y: y + 30, vx: 0, vy: rnd(5, 8), g: .25, drag: 1, s: rnd(10, 18), c: col, life: 1800 }); runFx(); }, 45); }, 450);
+  },
+  balloon() { const el = document.createElement('div'); el.className = 'balloon'; el.innerHTML = '<span>🎈</span>'; document.body.append(el); el.firstChild.addEventListener('animationend', () => el.remove()); },
+  drizzle() { for (let i = 0; i < 14; i++) add({ t: 'emoji', e: pickOne(['😩', '🫠', '🥲', '😑', '😭']), x: rnd(.08, .92) * W, y: -rnd(40, 320), vx: 0, vy: rnd(1, 2), g: .02, drag: .995, vr: rnd(-.02, .02), s: rnd(36, 58), life: 6000 }); runFx(); },
+};
+function boo(p, title, sub, big) {
+  const el = document.createElement('div');
+  el.className = 'shout small sad'; el.style.cssText = pv(p);
+  el.innerHTML = `<b>${[...title].map((ch, i) => `<i style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('')}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
+  document.body.append(el); setTimeout(() => el.remove(), 2700);
+  if (big || title.startsWith('So close')) sfx.trombone(); else (Math.random() < .6 ? sfx.raspberry : sfx.trombone)();
+  if (calm) return;
+  if (big) { SAD.cloud(p.id); SAD.drizzle(); return; }
+  lastBoo = pickOne(Object.keys(SAD).filter(n => n !== lastBoo));
+  SAD[lastBoo](p.id);
+}
+
+/* ---------- last-turn hype: someone's final box could take them into the lead ---------- */
+let hypeTimer = null, hypeGlow = null, hypeKey = '';
+function hypeCheck(s) {
+  if (s.phase !== 'playing') return null;
+  const p = curP(s), open = CATS.filter(c => p.scores[c.id] == null);
+  if (open.length !== 1 || 13 - used(p) !== 1) return null;
+  const c = open[0], mine = totals(p), best = Math.max(...s.players.filter(q => q.id !== p.id).map(q => totals(q).grand));
+  if (mine.grand >= best) return null;
+  const vals = c.type === 'face' ? [1, 2, 3, 4, 5].map(k => k * c.face) : c.type === 'sum' ? Array.from({ length: 26 }, (_, k) => k + 5) : [c.val];
+  const gain = v => v + (c.type === 'face' && !mine.bonus && mine.up + v >= 63 ? 35 : 0);
+  const need = vals.find(v => mine.grand + gain(v) > best);
+  return need == null ? null : { pid: p.id, c, need };
+}
+function hypeNeed({ c, need }) {
+  if (c.type === 'fixed') return `Score the ${c.label} to take the lead`;
+  if (c.type === 'face') { const k = need / c.face; return `${k === 5 ? 'All five' : k + '+'} ${c.label.toLowerCase()} takes the lead`; }
+  return `${need}+ in ${c.label} takes the lead`;
+}
+function syncHype(s, h) {
+  const key = h ? `${s.game}:${h.pid}:${h.c.id}` : '';
+  if (key === hypeKey) return;
+  stopHype(); hypeKey = key;
+  if (!h) return;
+  const p = byPid(s, h.pid);
+  setTimeout(() => { if (hypeKey === key) shout(`${p.name}: last turn!`, hypeNeed(h), p); }, 2600); // after the last score's effects
+  sfx.drumroll();
+  hypeGlow = document.createElement('div'); hypeGlow.className = 'hypeglow'; hypeGlow.style.cssText = pv(p); document.body.append(hypeGlow);
+  if (calm) return;
+  hypeTimer = setInterval(() => { add({ t: 'emoji', e: Math.random() < .8 ? '🤞' : pickOne(['🍀', '✨', '🙏']), x: rnd(0, W), y: -50, vx: rnd(-.4, .4), vy: rnd(2.5, 4), g: .03, drag: .995, vr: rnd(-.03, .03), s: rnd(30, 52), life: 7000 }); runFx(); }, 200);
+}
+function stopHype() { clearInterval(hypeTimer); hypeTimer = null; if (hypeGlow) { hypeGlow.remove(); hypeGlow = null; } }
+
+/* ---------- emotes from the phones ---------- */
+const REACT_SND = {
+  angry: () => sfx.roar(), yawn: () => sfx.snore(), rand: () => sfx.boing(),
+  laugh: () => pickOne([sfx.childLaugh, sfx.giantLaugh, sfx.cackle])(),
+  cry: () => pickOne([sfx.elephant, sfx.sob, sfx.ragtime])(),
+};
+let reactQ = [], reacting = false;
+function gotReact(r) {
+  if (!r || !REACTS[r.kind] || reactQ.length >= 3) return;
+  reactQ.push(r); nextReact();
+}
+function nextReact() {
+  // wait for a flying score to finish first
+  if (reacting || !reactQ.length) return;
+  if (document.querySelector('.bignum')) return setTimeout(nextReact, 500);
+  const r = reactQ.shift(), R = REACTS[r.kind], p = S() ? byPid(S(), r.from) : null;
+  const e = r.kind === 'rand' ? r.e : R.e, cap = r.kind === 'rand' ? r.cap : R.cap;
+  const el = document.createElement('div'); el.className = 'react k-' + r.kind; if (p) el.style.cssText = pv(p);
+  el.innerHTML = `<b><i>${esc(e)}</i></b>${cap ? `<span>${esc(cap)}</span>` : ''}${p ? `<small>from ${esc(p.name)}</small>` : ''}`;
+  document.body.append(el); reacting = true;
+  setTimeout(() => { el.remove(); reacting = false; nextReact(); }, 3500);
+  REACT_SND[r.kind]();
+}
+
 /* ---------- what happens when the game changes ---------- */
 let announce = [], announcing = false;
 function onState(s, prev) {
@@ -272,6 +541,8 @@ function onState(s, prev) {
   if (removing && !s.players.some(p => p.id === removing)) removing = null;
   if (s.phase !== 'rolloff') { ro.timers.forEach(clearTimeout); ro.timers = []; clearTimeout(ro.auto); ro.id = null; }
   if (s.phase === 'rolloff' && s.rolloff) return rolloffChanged(s, prev);
+  if (s.phase !== 'playing') stopHype(), hypeKey = '';
+  if ((s.phase === 'playing' || s.phase === 'over') && s.roll) return gameChanged(s, prev);
   render();
   nextAnnouncement();
 }
@@ -299,11 +570,11 @@ async function newParty() {
   }
 }
 function openParty(code, token, d) {
-  party = new Party(code, token, { onState, onStatus: paintConn });
+  party = new Party(code, token, { onState, onStatus: paintConn, onMessage: d => gotReact(d.react) });
   if (d) party.set(d.state, d.v);
   party.connect();
 }
-function startGame() {
+function startTheGame() {
   party.commit(s => { if (s.phase !== 'lobby' || s.players.length < 2) return false; startRolloff(s); });
 }
 function removePlayer(id) {
